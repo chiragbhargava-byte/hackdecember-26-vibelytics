@@ -1,5 +1,6 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { HeroSection } from "@/components/landing/HeroSection";
+import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { EnginesShowcase } from "@/components/landing/EnginesShowcase";
 import { HowItWorksSection } from "@/components/landing/HowItWorksSection";
 import { FieldCtaSection } from "@/components/landing/FieldCtaSection";
@@ -11,6 +12,7 @@ export default function LandingPage() {
       <Navbar />
       <main className="flex-1">
         <HeroSection />
+        <FeaturesSection />
         <EnginesShowcase />
         <HowItWorksSection />
         <FieldCtaSection />

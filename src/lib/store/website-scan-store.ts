@@ -16,10 +16,12 @@ export function createWebsiteScanRecord(input: {
   targetUrl: string;
   hostname: string;
   repoUrl?: string;
+  ownerSessionId?: string;
 }): WebsiteScanRecord {
   const now = new Date().toISOString();
   const record: WebsiteScanRecord = {
     id: crypto.randomUUID(),
+    ownerSessionId: input.ownerSessionId,
     targetUrl: input.targetUrl,
     finalUrl: input.targetUrl,
     hostname: input.hostname,
@@ -50,6 +52,24 @@ export function getWebsiteScanRecord(id: string): WebsiteScanRecord | undefined 
   return getStore().get(id);
 }
 
+export function getWebsiteScanRecordForOwner(
+  id: string,
+  ownerSessionId: string | undefined,
+): WebsiteScanRecord | undefined {
+  if (!ownerSessionId) return undefined;
+  const record = getStore().get(id);
+  if (!record || record.ownerSessionId !== ownerSessionId) return undefined;
+  return record;
+}
+
+export function sanitizeWebsiteScanForClient(
+  record: WebsiteScanRecord,
+): Omit<WebsiteScanRecord, 'ownerSessionId'> {
+  const { ownerSessionId: _omitted, ...safe } = record;
+  void _omitted;
+  return safe;
+}
+
 export function updateWebsiteScanRecord(
   id: string,
   patch: Partial<WebsiteScanRecord>,
@@ -69,6 +89,15 @@ export function listWebsiteScanRecords(): WebsiteScanRecord[] {
   return Array.from(getStore().values()).sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+}
+
+export function listWebsiteScanRecordsForOwner(
+  ownerSessionId: string | undefined,
+): WebsiteScanRecord[] {
+  if (!ownerSessionId) return [];
+  return Array.from(getStore().values())
+    .filter((record) => record.ownerSessionId === ownerSessionId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export function clearWebsiteScanStore(): void {

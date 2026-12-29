@@ -6,6 +6,13 @@ import {
   listScanRecords,
   clearScanStore,
 } from '@/lib/store/scan-store';
+import {
+  clearWebsiteScanStore,
+  createWebsiteScanRecord,
+  getWebsiteScanRecordForOwner,
+  listWebsiteScanRecordsForOwner,
+  sanitizeWebsiteScanForClient,
+} from '@/lib/store/website-scan-store';
 
 describe('scan-store', () => {
   beforeEach(() => {
@@ -44,5 +51,35 @@ describe('scan-store', () => {
     expect(updated?.commitSha).toBe('abc1234');
     expect(updated?.repo).toBe('demo-app');
     expect(listScanRecords()).toHaveLength(1);
+  });
+});
+
+describe('website-scan-store session isolation', () => {
+  beforeEach(() => {
+    clearWebsiteScanStore();
+  });
+
+  it('scopes reads and listings to the creator session and strips ownerSessionId', () => {
+    const scanA = createWebsiteScanRecord({
+      targetUrl: 'https://example.com',
+      hostname: 'example.com',
+      ownerSessionId: 'a'.repeat(48),
+    });
+    const scanB = createWebsiteScanRecord({
+      targetUrl: 'https://vercel.com',
+      hostname: 'vercel.com',
+      ownerSessionId: 'b'.repeat(48),
+    });
+
+    expect(getWebsiteScanRecordForOwner(scanA.id, 'a'.repeat(48))?.id).toBe(scanA.id);
+    expect(getWebsiteScanRecordForOwner(scanA.id, 'b'.repeat(48))).toBeUndefined();
+    expect(getWebsiteScanRecordForOwner(scanA.id, undefined)).toBeUndefined();
+
+    expect(listWebsiteScanRecordsForOwner('a'.repeat(48)).map((s) => s.id)).toEqual([scanA.id]);
+    expect(listWebsiteScanRecordsForOwner('b'.repeat(48)).map((s) => s.id)).toEqual([scanB.id]);
+    expect(listWebsiteScanRecordsForOwner(undefined)).toEqual([]);
+
+    const sanitized = sanitizeWebsiteScanForClient(scanA);
+    expect('ownerSessionId' in sanitized).toBe(false);
   });
 });

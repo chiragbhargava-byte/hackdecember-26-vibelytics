@@ -1,14 +1,19 @@
 import { NextResponse } from 'next/server';
-import { getWebsiteScanRecord } from '@/lib/store/website-scan-store';
+import {
+  getWebsiteScanRecordForOwner,
+  sanitizeWebsiteScanForClient,
+} from '@/lib/store/website-scan-store';
+import { getVisitorSessionIdFromRequest } from '@/lib/security/session';
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   const { id } = await context.params;
-  const scan = getWebsiteScanRecord(id);
+  const sessionId = getVisitorSessionIdFromRequest(req);
+  const scan = getWebsiteScanRecordForOwner(id, sessionId);
   if (!scan) {
     return NextResponse.json({ error: 'Scan not found.' }, { status: 404 });
   }
-  return NextResponse.json({ scan });
+  return NextResponse.json({ scan: sanitizeWebsiteScanForClient(scan) });
 }

@@ -1,4 +1,10 @@
-import { getWebsiteScanRecord, listWebsiteScanRecords } from '@/lib/store/website-scan-store';
+import { cookies } from 'next/headers';
+import {
+  getWebsiteScanRecordForOwner,
+  listWebsiteScanRecordsForOwner,
+  sanitizeWebsiteScanForClient,
+} from '@/lib/store/website-scan-store';
+import { isValidVisitorSessionId, VISITOR_SESSION_COOKIE } from '@/lib/security/session';
 import { ResultsClientLoader } from '@/components/results/ResultsClientLoader';
 
 export const dynamic = 'force-dynamic';
@@ -10,10 +16,18 @@ export default async function ResultsPage({
 }) {
   const params = await searchParams;
   const targetId = params.scanId;
+  const cookieStore = await cookies();
+  const rawSid = cookieStore.get(VISITOR_SESSION_COOKIE)?.value;
+  const sessionId = isValidVisitorSessionId(rawSid) ? rawSid : undefined;
 
   const serverScan = targetId
-    ? getWebsiteScanRecord(targetId)
-    : listWebsiteScanRecords()[0];
+    ? getWebsiteScanRecordForOwner(targetId, sessionId)
+    : listWebsiteScanRecordsForOwner(sessionId)[0];
 
-  return <ResultsClientLoader scanId={targetId} initialScan={serverScan ?? null} />;
+  return (
+    <ResultsClientLoader
+      scanId={targetId}
+      initialScan={serverScan ? sanitizeWebsiteScanForClient(serverScan) : null}
+    />
+  );
 }

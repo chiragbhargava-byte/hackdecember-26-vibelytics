@@ -1,48 +1,23 @@
-import {
-  FileArchive,
-  GitBranch,
-  Globe,
-  Monitor,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 
 const FEATURES = [
   {
-    icon: Globe,
-    title: "SSRF-Guarded Live Crawler",
+    icon: Search,
+    title: "Live + Source Correlation",
     description:
-      "Validates DNS against private/metadata IPs, respects robots.txt, tracks redirects, and maps internal routes across your deployed site.",
+      "Audits your deployed site alongside an optional commit-pinned GitHub snapshot without executing repository code.",
   },
   {
-    icon: Monitor,
-    title: "Headless Chromium Inspection",
+    icon: SlidersHorizontal,
+    title: "Searchable Finding Inspector",
     description:
-      "Captures real JS console errors, uncaught exceptions, failed network requests, Paint API timings (TTFB, FCP, CLS), and 390px mobile overflow.",
-  },
-  {
-    icon: GitBranch,
-    title: "GitHub & SQL Schema Analysis",
-    description:
-      "Reads a commit-pinned snapshot without executing repo code to flag exposed NEXT_PUBLIC_ secrets, API route mismatches, and SQL column drift.",
+      "Filter results by severity or check, inspect raw HTTP, DOM, and SQL evidence IDs, and view exact file/line references.",
   },
   {
     icon: ShieldCheck,
-    title: "Security & SEO Checks",
+    title: "Transparent Coverage",
     description:
-      "Verifies HTTPS, CSP, HSTS, X-Content-Type-Options, Referrer-Policy, mixed content, canonical links, H1 headings, and Open Graph metadata.",
-  },
-  {
-    icon: Sparkles,
-    title: "Evidence-Grounded AI Summary",
-    description:
-      "Generates plain-language impact and fix priorities backed strictly by collected evidence IDs—never inventing files, URLs, or scores.",
-  },
-  {
-    icon: FileArchive,
-    title: "Searchable Reports & ZIP Export",
-    description:
-      "Filter findings by severity or layer, inspect raw evidence in a detail drawer, and export report.json, summary.md, and CSVs in one ZIP.",
+      "Clearly reports which checks ran, which were skipped (such as Database SQL checks when no repo is given), and scan limitations.",
   },
 ];
 
@@ -61,13 +36,12 @@ export function FeaturesSection() {
             Built to catch what vibe-coded apps miss before launch.
           </h2>
           <p className="type-body text-[#4D4D4D]">
-            Paste your live website URL and optional GitHub repository. Vibelytics
-            combines real browser diagnostics with static code checks into one
-            evidence-backed report.
+            Passive, read-only diagnostics designed for fast-shipped web apps—no
+            SDKs, no mock findings, and no unverified guesses.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {FEATURES.map((feature) => {
             const Icon = feature.icon;
             return (

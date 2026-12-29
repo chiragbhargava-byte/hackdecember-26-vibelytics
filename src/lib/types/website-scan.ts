@@ -233,6 +233,7 @@ export interface WebsiteAiExplanation {
 
 export interface WebsiteScanRecord {
   id: string;
+  ownerSessionId?: string;
   targetUrl: string;
   finalUrl: string;
   hostname: string;

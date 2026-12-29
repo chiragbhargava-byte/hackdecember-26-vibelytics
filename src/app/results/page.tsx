@@ -1,52 +1,45 @@
-import { Suspense } from "react";
-import { ResultsView } from "@/components/results/ResultsView";
-import { DEMO_FINDINGS } from "@/data/demo/dashboard";
-import { getScanDetail, isBackendConfigured } from "@/lib/api/client";
+import Link from 'next/link';
+import { getWebsiteScanRecord, listWebsiteScanRecords } from '@/lib/store/website-scan-store';
+import { WebsiteReportView } from '@/components/results/ResultsView';
+import { AppShell } from '@/components/layout/AppShell';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
-async function ResultsContent({
+export const dynamic = 'force-dynamic';
+
+export default async function ResultsPage({
   searchParams,
 }: {
-  searchParams: PageProps<"/results">["searchParams"];
+  searchParams: Promise<{ scanId?: string }>;
 }) {
   const params = await searchParams;
-  const scanId = typeof params.scanId === "string" ? params.scanId : undefined;
-  const repoUrl = typeof params.repo === "string" ? params.repo : undefined;
-  const websiteUrl = typeof params.url === "string" ? params.url : undefined;
+  const targetId = params.scanId;
 
-  if (scanId && isBackendConfigured()) {
-    const detail = await getScanDetail(scanId);
+  const scan = targetId
+    ? getWebsiteScanRecord(targetId)
+    : listWebsiteScanRecords()[0];
+
+  if (!scan) {
     return (
-      <ResultsView
-        findings={detail.findings}
-        source={detail.source}
-        scanId={scanId}
-        repoUrl={detail.scan?.repoUrl ?? repoUrl}
-        websiteUrl={detail.scan?.websiteUrl ?? websiteUrl}
-      />
+      <AppShell title="Scan Report" subtitle="No report found">
+        <div className="mx-auto max-w-2xl">
+          <Card className="vercel-card">
+            <CardContent className="p-8 text-center space-y-3">
+              <h2 className="text-[18px] font-medium text-[#171717]">
+                {targetId ? `Scan "${targetId}" not found` : 'No live scans have been run yet'}
+              </h2>
+              <p className="text-[14px] text-[#4D4D4D]">
+                Vibelytics never displays fabricated or demo reports in place of a real website scan.
+              </p>
+              <Link href="/">
+                <Button className="vibe-btn-primary">Scan a Live Website</Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </AppShell>
     );
   }
 
-  return (
-    <ResultsView
-      findings={DEMO_FINDINGS}
-      source="demo"
-      scanId={scanId}
-      repoUrl={repoUrl}
-      websiteUrl={websiteUrl}
-    />
-  );
-}
-
-export default function ResultsPage({ searchParams }: PageProps<"/results">) {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-[14px] text-[#4D4D4D]">
-          Loading demo analysis report...
-        </div>
-      }
-    >
-      <ResultsContent searchParams={searchParams} />
-    </Suspense>
-  );
+  return <WebsiteReportView scan={scan} />;
 }

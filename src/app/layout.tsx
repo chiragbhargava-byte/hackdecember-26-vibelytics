@@ -1,10 +1,25 @@
-import type { Metadata } from 'next';
-import './globals.css';
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import { MotionProvider } from "@/components/providers/MotionProvider";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
 
 export const metadata: Metadata = {
-  title: 'Vibelytics — Evidence-First Code Intelligence',
+  title: "Vibelytics — Audit your repo and live URL before users do",
   description:
-    'Analyze public GitHub repositories at a pinned commit SHA, correlate frontend/API/database evidence, and explain findings with Gemma 4.',
+    "Checks Frontend, Backend, Database, Security & SEO across your live site and source code.",
+  icons: {
+    icon: "/favicon.ico",
+  },
 };
 
 export default function RootLayout({
@@ -13,23 +28,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-          rel="stylesheet"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="bg-background text-on-surface font-body antialiased min-h-screen flex flex-col">
-        {children}
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-[#FAFAFA] text-[#171717] selection:bg-[#171717] selection:text-white"
+      >
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   );

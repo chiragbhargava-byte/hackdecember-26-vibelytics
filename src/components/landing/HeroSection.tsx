@@ -42,7 +42,7 @@ export function HeroSection() {
             <AuditInputForm
               targetRoute="/scan"
               title="Live audit target"
-              submitLabel="Run demo audit"
+              submitLabel="Start live scan"
             />
           </div>
 

@@ -85,21 +85,24 @@ export async function inspectPagesWithPlaywright(
     '--disable-gpu',
   ];
 
+  let sparticuzErr: string | undefined;
   if (!launchExecutablePath && process.platform === 'linux') {
     try {
       const sparticuz = await import('@sparticuz/chromium');
       const chromiumPkg = sparticuz.default ?? sparticuz;
       launchExecutablePath = await chromiumPkg.executablePath();
       launchArgs = [...chromiumPkg.args, '--no-sandbox', '--disable-setuid-sandbox'];
-    } catch {
-      // fall through to unavailable check below
+    } catch (err) {
+      sparticuzErr = err instanceof Error ? err.message : String(err);
     }
   }
 
   if (!launchExecutablePath) {
     return {
       available: false,
-      error: 'No Chromium/Chrome executable found for Playwright browser inspection.',
+      error: sparticuzErr
+        ? `Chromium launch setup failed: ${sparticuzErr}`
+        : 'No Chromium/Chrome executable found for Playwright browser inspection.',
       pagesInspected: 0,
       consoleErrors,
       pageErrors,

@@ -126,12 +126,6 @@ export function LandingPageView() {
             >
               Live scan
             </a>
-            <Link
-              href="/dashboard"
-              className="text-[14px] font-medium text-[#4D4D4D] transition-colors duration-150 hover:text-[#171717]"
-            >
-              Dashboard
-            </Link>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -559,7 +553,6 @@ WITH CHECK (auth.uid() = user_id);`}</code>
                 <li><a href="#checks" className="hover:text-[#171717]">Checks</a></li>
                 <li><a href="#diff-example" className="hover:text-[#171717]">Diff example</a></li>
                 <li><a href="#test-build" className="hover:text-[#171717]">Live scan</a></li>
-                <li><Link href="/dashboard" className="hover:text-[#171717]">Dashboard</Link></li>
               </ul>
             </div>
 

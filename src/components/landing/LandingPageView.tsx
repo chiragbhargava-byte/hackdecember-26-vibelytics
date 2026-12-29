@@ -562,8 +562,18 @@ content-security-policy: (not present)`}</code>
             </div>
 
             <div className="flex flex-col gap-2 md:col-span-2">
-              <span className="text-[13px] font-medium text-[#171717]">Reports</span>
+              <span className="text-[13px] font-medium text-[#171717]">Links</span>
               <ul className="flex flex-col gap-1.5 text-[13px] text-[#4D4D4D]">
+                <li>
+                  <a
+                    href="https://github.com/chiragbhargava-byte/hackdecember-26-vibelytics"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#171717]"
+                  >
+                    GitHub Repository
+                  </a>
+                </li>
                 <li><Link href="/results" className="hover:text-[#171717]">Latest report</Link></li>
                 <li><Link href="/dashboard" className="hover:text-[#171717]">Scan history</Link></li>
                 <li><a href="#test-build" className="hover:text-[#171717]">Run a scan</a></li>

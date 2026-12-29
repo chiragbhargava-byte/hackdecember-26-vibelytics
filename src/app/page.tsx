@@ -2,6 +2,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { EnginesShowcase } from "@/components/landing/EnginesShowcase";
+import { GemmaSection } from "@/components/landing/GemmaSection";
 import { HowItWorksSection } from "@/components/landing/HowItWorksSection";
 import { FieldCtaSection } from "@/components/landing/FieldCtaSection";
 import { Footer } from "@/components/layout/Footer";
@@ -14,6 +15,7 @@ export default function LandingPage() {
         <HeroSection />
         <FeaturesSection />
         <EnginesShowcase />
+        <GemmaSection />
         <HowItWorksSection />
         <FieldCtaSection />
       </main>

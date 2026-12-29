@@ -15,13 +15,18 @@ export interface StartScanOptions {
   ref?: string;
   isDemo?: boolean;
   scanId?: string;
+  background?: boolean;
 }
 
 export async function startScan(
   repoUrl: string,
   options: StartScanOptions = {},
 ): Promise<ScanRecord> {
-  const isDemo = Boolean(options.isDemo || repoUrl.trim() === DEMO_REPO_URL);
+  const isDemo = Boolean(
+    options.isDemo ||
+      repoUrl.trim() === DEMO_REPO_URL ||
+      repoUrl.includes('acme-labs/pulseboard-saas'),
+  );
 
   let owner = 'vibelytics-demo';
   let repo = 'pulseboard-ai';
@@ -48,7 +53,8 @@ export async function startScan(
     isDemo,
   });
 
-  try {
+  const execute = async (): Promise<ScanRecord> => {
+    try {
     updateScanRecord(record.id, {
       status: 'acquiring',
       currentStep: 'Resolving commit SHA and fetching bounded snapshot',
@@ -166,15 +172,23 @@ export async function startScan(
     });
 
     return completed!;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Scan failed unexpectedly.';
-    const failed = updateScanRecord(record.id, {
-      status: 'failed',
-      currentStep: 'Scan failed',
-      error: message,
-    });
-    return failed!;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Scan failed unexpectedly.';
+      const failed = updateScanRecord(record.id, {
+        status: 'failed',
+        currentStep: 'Scan failed',
+        error: message,
+      });
+      return failed!;
+    }
+  };
+
+  if (options.background) {
+    void execute();
+    return record;
   }
+
+  return execute();
 }
 
 export async function ensureDemoScan(): Promise<ScanRecord> {

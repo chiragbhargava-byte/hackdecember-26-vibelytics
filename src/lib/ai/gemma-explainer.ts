@@ -170,7 +170,7 @@ export async function generateAiExplanation(
   const apiKey = options.apiKey ?? process.env.GEMMA_API_KEY ?? '';
   const baseUrl = (options.baseUrl ?? process.env.GEMMA_API_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/$/, '');
   const model = options.model ?? process.env.GEMMA_MODEL ?? 'gemma-3-27b-it';
-  const timeoutMs = options.timeoutMs ?? Number(process.env.GEMMA_TIMEOUT_SECONDS ?? 20) * 1000;
+  const timeoutMs = options.timeoutMs ?? Number(process.env.GEMMA_TIMEOUT_SECONDS ?? 6) * 1000;
   const fetchImpl = options.fetchImpl ?? fetch;
 
   if (!apiKey) {

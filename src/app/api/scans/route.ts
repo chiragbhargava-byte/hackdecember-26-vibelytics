@@ -26,11 +26,8 @@ export async function POST(req: Request) {
     const scan = await startScan(repoUrl, {
       ref: body.ref?.trim() || undefined,
       isDemo: Boolean(body.isDemo),
+      background: true,
     });
-
-    if (scan.status === 'failed') {
-      return NextResponse.json({ scanId: scan.id, status: scan.status, error: scan.error }, { status: 422 });
-    }
 
     return NextResponse.json({ scanId: scan.id, status: scan.status, scan }, { status: 201 });
   } catch (err) {

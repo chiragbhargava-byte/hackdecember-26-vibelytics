@@ -223,10 +223,30 @@ export function ScanProgressView({
 
     void loadInitial();
 
+    const pollTimer = window.setInterval(async () => {
+      if (cancelled || !scanId) return;
+      try {
+        const detail = await getScanDetail(scanId);
+        if (cancelled) return;
+        if (detail.source === "api" && detail.scan) {
+          setLiveScan(detail.scan);
+          if (detail.scan.status === "completed" || detail.scan.status === "failed") {
+            window.clearInterval(pollTimer);
+            if (detail.scan.status === "failed") {
+              setLiveError("Scan failed while fetching or analyzing the repository.");
+            }
+          }
+        }
+      } catch {
+        // Keep polling transiently
+      }
+    }, 350);
+
     const streamUrl = getScanStreamUrl(scanId);
     if (!streamUrl) {
       return () => {
         cancelled = true;
+        window.clearInterval(pollTimer);
       };
     }
 

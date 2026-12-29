@@ -104,13 +104,26 @@ function mapBackendScan(scan: BackendScanRecord): UiScanRecord {
   const getDimScore = (key: string) =>
     dims.find((d) => d.key === key)?.score ?? (mappedStatus === 'completed' ? 100 : 0);
 
+  const stageProgress =
+    scan.status === 'completed' || scan.status === 'partial'
+      ? 100
+      : scan.status === 'ai_interpretation'
+        ? 90
+        : scan.status === 'correlating'
+          ? 70
+          : scan.status === 'analyzing'
+            ? 45
+            : scan.status === 'acquiring'
+              ? 20
+              : 5;
+
   const engines: EngineStatus[] = [
     {
       id: 'ui',
       name: 'Frontend & Runtime UX',
       description: 'Static source + runtime UX check (not assessed in static-only MVP).',
-      status: 'completed',
-      progress: 100,
+      status: mappedStatus === 'completed' ? 'completed' : 'running',
+      progress: mappedStatus === 'completed' ? 100 : Math.min(100, stageProgress + 15),
       score: getDimScore('runtime_ux') ?? 0,
       issuesCount: 0,
     },
@@ -119,7 +132,7 @@ function mapBackendScan(scan: BackendScanRecord): UiScanRecord {
       name: 'API & Cross-Layer Contract',
       description: 'Frontend fetch/axios calls matched against backend route handlers.',
       status: mappedStatus === 'completed' ? 'completed' : 'running',
-      progress: mappedStatus === 'completed' ? 100 : 60,
+      progress: stageProgress,
       score: getDimScore('api_contract') ?? 100,
       issuesCount: scan.findings.filter((f) => f.category === 'api_contract').length,
     },
@@ -128,7 +141,7 @@ function mapBackendScan(scan: BackendScanRecord): UiScanRecord {
       name: 'SQL Migrations & Schema Drift',
       description: 'SQL CREATE TABLE declarations compared with handler queries.',
       status: mappedStatus === 'completed' ? 'completed' : 'running',
-      progress: mappedStatus === 'completed' ? 100 : 60,
+      progress: mappedStatus === 'completed' ? 100 : Math.max(10, stageProgress - 10),
       score: getDimScore('database') ?? 100,
       issuesCount: scan.findings.filter((f) => f.category === 'database').length,
     },
@@ -137,7 +150,7 @@ function mapBackendScan(scan: BackendScanRecord): UiScanRecord {
       name: 'Secrets & Env Hygiene',
       description: 'Redacted secret-like assignments and exposed client env vars.',
       status: mappedStatus === 'completed' ? 'completed' : 'running',
-      progress: mappedStatus === 'completed' ? 100 : 60,
+      progress: mappedStatus === 'completed' ? 100 : Math.max(10, stageProgress - 15),
       score: getDimScore('secrets') ?? 100,
       issuesCount: scan.findings.filter((f) => f.category === 'secrets').length,
     },
@@ -237,7 +250,10 @@ export async function getScanDetail(scanId: string): Promise<{
 export async function createAuditScan(
   payload: CreateScanPayload,
 ): Promise<CreateScanResponse> {
-  const isDemo = payload.repoUrl.includes('vibelytics-demo') || !payload.repoUrl.trim();
+  const isDemo =
+    payload.repoUrl.includes('vibelytics-demo') ||
+    payload.repoUrl.includes('acme-labs/pulseboard-saas') ||
+    !payload.repoUrl.trim();
   const res = await fetch('/api/scans', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -3,6 +3,8 @@ import { startWebsiteScan } from '@/lib/orchestrator/website-scan';
 import { listWebsiteScanRecords } from '@/lib/store/website-scan-store';
 import { normalizePublicUrlSyntax } from '@/lib/security/url-guard';
 
+export const maxDuration = 60;
+
 export async function GET() {
   return NextResponse.json({ scans: listWebsiteScanRecords() });
 }
@@ -22,11 +24,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: syntax.error }, { status: 400 });
     }
 
+    const isServerless = Boolean(process.env.VERCEL);
     const scan = await startWebsiteScan(syntax.url.toString(), {
       repoUrl: body.repoUrl?.trim() || undefined,
-      maxPages: body.maxPages,
+      maxPages: body.maxPages ?? (isServerless ? 5 : 10),
       maxBrowserPages: body.maxBrowserPages,
-      background: true,
+      background: !isServerless,
+      skipBrowser: isServerless,
     });
 
     return NextResponse.json({ scanId: scan.id, status: scan.status, scan }, { status: 201 });

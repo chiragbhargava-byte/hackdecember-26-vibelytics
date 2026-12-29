@@ -25,6 +25,14 @@ export async function createRealWebsiteScan(payload: {
     throw new Error(data.error ?? `Failed to start scan (HTTP ${res.status}).`);
   }
 
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(`vibelytics_scan_${data.scanId}`, JSON.stringify(data.scan));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
   return { scanId: data.scanId, scan: data.scan };
 }
 
@@ -42,9 +50,24 @@ export async function getRealWebsiteScan(scanId: string): Promise<WebsiteScanRec
     cache: 'no-store',
   });
   if (!res.ok) {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = window.sessionStorage.getItem(`vibelytics_scan_${scanId}`);
+        if (cached) return JSON.parse(cached) as WebsiteScanRecord;
+      } catch {
+        // ignore parse errors
+      }
+    }
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(errBody.error ?? `Scan not found (HTTP ${res.status}).`);
   }
   const data = (await res.json()) as { scan: WebsiteScanRecord };
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(`vibelytics_scan_${scanId}`, JSON.stringify(data.scan));
+    } catch {
+      // ignore
+    }
+  }
   return data.scan;
 }

@@ -225,6 +225,7 @@ export async function getScanDetail(scanId: string): Promise<{
   scan: UiScanRecord | null;
   findings: AuditFinding[];
   source: DataSourceMode;
+  error?: string;
 }> {
   try {
     const targetId = scanId === 'demo-preview' ? 'demo' : scanId;
@@ -240,6 +241,7 @@ export async function getScanDetail(scanId: string): Promise<{
       scan: mapBackendScan(data.scan),
       findings: data.scan.findings.map((f) => mapBackendFinding(data.scan, f)),
       source: 'api',
+      error: data.scan.error,
     };
   } catch {
     const demoScan = DEMO_SCANS.find((s) => s.id === scanId) ?? DEMO_SCANS[0];

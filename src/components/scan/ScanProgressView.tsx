@@ -233,7 +233,7 @@ export function ScanProgressView({
           if (detail.scan.status === "completed" || detail.scan.status === "failed") {
             window.clearInterval(pollTimer);
             if (detail.scan.status === "failed") {
-              setLiveError("Scan failed while fetching or analyzing the repository.");
+              setLiveError(detail.error ?? "Scan failed while fetching or analyzing the repository.");
             }
           }
         }

@@ -84,6 +84,9 @@ async function githubJson<T>(
   if (res.status === 404) {
     throw new Error('Repository or ref not found (404). Make sure it is public.');
   }
+  if (res.status === 422) {
+    throw new Error('Requested branch or commit ref was not found in this repository (422).');
+  }
   if (res.status === 403 || res.status === 429) {
     throw new Error('GitHub API rate limit or forbidden access (403/429). Try again later or use the built-in Demo Repo.');
   }

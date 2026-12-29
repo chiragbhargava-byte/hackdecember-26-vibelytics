@@ -31,7 +31,7 @@ export async function startScan(
   let owner = 'vibelytics-demo';
   let repo = 'pulseboard-ai';
   let canonicalUrl = DEMO_REPO_URL;
-  let ref = options.ref || 'main';
+  let ref: string | undefined = options.ref;
 
   if (!isDemo) {
     const parsed = parseGitHubRepoUrl(repoUrl);
@@ -41,7 +41,7 @@ export async function startScan(
     owner = parsed.owner;
     repo = parsed.repo;
     canonicalUrl = parsed.canonicalUrl;
-    ref = options.ref || parsed.ref || 'main';
+    ref = options.ref || parsed.ref;
   }
 
   const record = createScanRecord({
@@ -49,7 +49,7 @@ export async function startScan(
     repoUrl: canonicalUrl,
     owner,
     repo,
-    ref,
+    ref: ref ?? 'default',
     isDemo,
   });
 

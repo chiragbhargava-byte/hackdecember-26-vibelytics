@@ -2,7 +2,7 @@
 
 **Evidence-linked website intelligence with optional Gemma 4 explanations.**
 
-[Live application](https://vibelytics-six.vercel.app/) · [Local setup](#run-locally) · [Architecture](#architecture) · [Gemma 4 integration](#gemma-4-integration)
+[Live application](https://hackdecember-26-vibelytics.vercel.app/) · [Local setup](#run-locally) · [Architecture](#architecture) · [Gemma 4 integration](#gemma-4-integration)
 
 ## Project overview
 
@@ -32,7 +32,7 @@ The hosted deployment may lag behind the latest source. Scan coverage depends on
 
 ## Demo walkthrough
 
-1. Open the [live application](https://vibelytics-six.vercel.app/) or run the project locally.
+1. Open the [live application](https://hackdecember-26-vibelytics.vercel.app/) or run the project locally.
 2. Enter a public website URL. The optional repository field accepts a public GitHub repository.
 3. Start the scan and follow its progress.
 4. Open the report and inspect a finding, its page context, and linked evidence.

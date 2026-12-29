@@ -1,9 +1,10 @@
 import type { ScanSnapshot, ScanSnapshotFile } from '@/lib/types/scan';
 
 export const SNAPSHOT_LIMITS = {
-  MAX_REPOSITORY_FILES: 200,
+  MAX_REPOSITORY_FILES: 60,
   MAX_FILE_BYTES: 100_000,
-  MAX_REPOSITORY_BYTES: 2_000_000,
+  MAX_REPOSITORY_BYTES: 1_500_000,
+  CONCURRENCY: 15,
 } as const;
 
 const IGNORED_PATH_PREFIXES = [
@@ -83,6 +84,9 @@ async function githubJson<T>(
   if (res.status === 404) {
     throw new Error('Repository or ref not found (404). Make sure it is public.');
   }
+  if (res.status === 422) {
+    throw new Error('Requested branch or commit ref was not found in this repository (422).');
+  }
   if (res.status === 403 || res.status === 429) {
     throw new Error('GitHub API rate limit or forbidden access (403/429). Try again later or use the built-in Demo Repo.');
   }
@@ -123,7 +127,21 @@ export async function fetchBoundedSnapshot(params: FetchSnapshotParams): Promise
   let skippedFiles = 0;
   let truncated = Boolean(treeData.truncated);
 
-  const blobs = treeData.tree.filter((item) => item.type === 'blob');
+  const priorityScore = (filePath: string): number => {
+    const p = filePath.toLowerCase();
+    if (p === 'package.json' || p.includes('.env')) return 0;
+    if (p.endsWith('.sql') || p.includes('migration') || p.includes('prisma')) return 1;
+    if (p.includes('/api/') || p.startsWith('api/') || p.includes('route.')) return 2;
+    if (p.startsWith('src/') || p.startsWith('app/') || p.startsWith('server/')) return 3;
+    return 4;
+  };
+
+  const blobs = treeData.tree
+    .filter((item) => item.type === 'blob')
+    .sort((a, b) => priorityScore(a.path) - priorityScore(b.path));
+
+  const selectedBlobs: GitHubTreeItem[] = [];
+  let plannedBytes = 0;
 
   for (const item of blobs) {
     const size = item.size ?? 0;
@@ -131,37 +149,55 @@ export async function fetchBoundedSnapshot(params: FetchSnapshotParams): Promise
       skippedFiles++;
       continue;
     }
-    if (files.length >= SNAPSHOT_LIMITS.MAX_REPOSITORY_FILES || totalBytes + size > SNAPSHOT_LIMITS.MAX_REPOSITORY_BYTES) {
+    if (
+      selectedBlobs.length >= SNAPSHOT_LIMITS.MAX_REPOSITORY_FILES ||
+      plannedBytes + size > SNAPSHOT_LIMITS.MAX_REPOSITORY_BYTES
+    ) {
       truncated = true;
       skippedFiles++;
       continue;
     }
+    selectedBlobs.push(item);
+    plannedBytes += size;
+  }
 
-    try {
-      const blob = await githubJson<{ content?: string; encoding?: string }>(
-        `${baseUrl}/git/blobs/${encodeURIComponent(item.sha)}`,
-        fetchImpl,
-        token,
-      );
-      if (blob.encoding === 'base64' && typeof blob.content === 'string') {
-        const decoded = Buffer.from(blob.content.replace(/\n/g, ''), 'base64').toString('utf8');
-        if (decoded.includes('\u0000')) {
-          skippedFiles++;
-          continue;
+  for (let i = 0; i < selectedBlobs.length; i += SNAPSHOT_LIMITS.CONCURRENCY) {
+    const batch = selectedBlobs.slice(i, i + SNAPSHOT_LIMITS.CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (item) => {
+        try {
+          const blob = await githubJson<{ content?: string; encoding?: string }>(
+            `${baseUrl}/git/blobs/${encodeURIComponent(item.sha)}`,
+            fetchImpl,
+            token,
+          );
+          if (blob.encoding === 'base64' && typeof blob.content === 'string') {
+            const decoded = Buffer.from(blob.content.replace(/\n/g, ''), 'base64').toString('utf8');
+            if (decoded.includes('\u0000')) {
+              return null;
+            }
+            const byteLen = Buffer.byteLength(decoded, 'utf8');
+            return {
+              path: item.path,
+              content: decoded,
+              sizeBytes: byteLen,
+              sha: item.sha,
+            } satisfies ScanSnapshotFile;
+          }
+          return null;
+        } catch {
+          return null;
         }
-        const byteLen = Buffer.byteLength(decoded, 'utf8');
-        files.push({
-          path: item.path,
-          content: decoded,
-          sizeBytes: byteLen,
-          sha: item.sha,
-        });
-        totalBytes += byteLen;
+      }),
+    );
+
+    for (const file of results) {
+      if (file) {
+        files.push(file);
+        totalBytes += file.sizeBytes;
       } else {
         skippedFiles++;
       }
-    } catch {
-      skippedFiles++;
     }
   }
 

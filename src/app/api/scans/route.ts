@@ -1,36 +1,33 @@
 import { NextResponse } from 'next/server';
-import { startScan } from '@/lib/orchestrator/run-scan';
-import { parseGitHubRepoUrl } from '@/lib/github/url-parser';
-import { listScanRecords } from '@/lib/store/scan-store';
+import { startWebsiteScan } from '@/lib/orchestrator/website-scan';
+import { listWebsiteScanRecords } from '@/lib/store/website-scan-store';
+import { normalizePublicUrlSyntax } from '@/lib/security/url-guard';
 
 export async function GET() {
-  return NextResponse.json({ scans: listScanRecords() });
+  return NextResponse.json({ scans: listWebsiteScanRecords() });
 }
 
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
+      websiteUrl?: string;
       repoUrl?: string;
-      ref?: string;
-      isDemo?: boolean;
+      maxPages?: number;
+      maxBrowserPages?: number;
     };
 
-    const repoUrl = body.repoUrl?.trim() ?? '';
-    if (!body.isDemo) {
-      const parsed = parseGitHubRepoUrl(repoUrl);
-      if (!parsed.ok) {
-        return NextResponse.json({ error: parsed.error }, { status: 400 });
-      }
+    const websiteUrl = body.websiteUrl?.trim() ?? '';
+    const syntax = normalizePublicUrlSyntax(websiteUrl);
+    if (!syntax.ok) {
+      return NextResponse.json({ error: syntax.error }, { status: 400 });
     }
 
-    const scan = await startScan(repoUrl, {
-      ref: body.ref?.trim() || undefined,
-      isDemo: Boolean(body.isDemo),
+    const scan = await startWebsiteScan(syntax.url.toString(), {
+      repoUrl: body.repoUrl?.trim() || undefined,
+      maxPages: body.maxPages,
+      maxBrowserPages: body.maxBrowserPages,
+      background: true,
     });
-
-    if (scan.status === 'failed') {
-      return NextResponse.json({ scanId: scan.id, status: scan.status, error: scan.error }, { status: 422 });
-    }
 
     return NextResponse.json({ scanId: scan.id, status: scan.status, scan }, { status: 201 });
   } catch (err) {

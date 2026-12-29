@@ -8,6 +8,8 @@ import { runApiNetworkEngine } from '@/lib/engines/api-network-engine';
 import { runSeoEngine } from '@/lib/engines/seo-engine';
 import { parseGitHubRepoUrl } from '@/lib/github/url-parser';
 import { fetchBoundedSnapshot } from '@/lib/github/snapshot';
+import { DEMO_REPO_URL, getDemoRepoSnapshot } from '@/lib/fixtures/demo-repo';
+import { getSampleWebsiteData, SAMPLE_WEBSITE_URL } from '@/lib/fixtures/sample-website';
 import { runDiscovery } from '@/lib/analyzers/discovery';
 import { runSecretsAnalyzer } from '@/lib/analyzers/secrets';
 import { extractApiSurface } from '@/lib/analyzers/api-extractor';
@@ -495,4 +497,201 @@ export async function startWebsiteScan(
     return record;
   }
   return run();
+}
+
+export async function startSampleWebsiteScan(options: {
+  ownerSessionId?: string;
+  scheduleBackground?: (task: () => Promise<WebsiteScanRecord>) => void;
+} = {}): Promise<WebsiteScanRecord> {
+  const startedAt = Date.now();
+  const record = await createWebsiteScanRecord({
+    targetUrl: SAMPLE_WEBSITE_URL,
+    hostname: 'sample.vibelytics.dev',
+    repoUrl: DEMO_REPO_URL,
+    ownerSessionId: options.ownerSessionId,
+  });
+
+  const runSample = async (): Promise<WebsiteScanRecord> => {
+    const sample = getSampleWebsiteData();
+    const snapshot = getDemoRepoSnapshot();
+
+    await pushStage(record.id, 'running_engines', 'Running 5-layer sample audit (all problem types)', 65);
+    await updateWebsiteScanRecord(record.id, {
+      finalUrl: 'https://sample.vibelytics.dev/',
+      pages: sample.pages,
+      crawlMap: sample.crawlMap,
+      browser: sample.browser,
+      pagesCrawled: sample.pages.length,
+      pagesDiscovered: sample.crawlMap.pagesDiscovered,
+      pagesInspectedInBrowser: sample.browser.pagesInspected,
+      repoCommitSha: snapshot.commitSha,
+      repoRef: snapshot.ref,
+      repoFrameworks: ['Next.js', 'React'],
+      repoFilesScanned: snapshot.files.length,
+    });
+
+    const frontend = runFrontendEngine(record.id, sample.pages, sample.browser);
+    const performance = runPerformanceEngine(record.id, sample.pages, sample.browser);
+    const security = runSecurityEngine(record.id, sample.pages);
+    const apiNetwork = runApiNetworkEngine(record.id, sample.browser);
+    const seo = runSeoEngine(record.id, sample.pages, sample.robotsFound);
+
+    const secrets = runSecretsAnalyzer(record.id, snapshot);
+    const api = extractApiSurface(record.id, snapshot);
+    const sql = analyzeSqlMigrations(record.id, snapshot);
+    const correlated = correlateCrossLayer({
+      scanId: record.id,
+      frontendCalls: api.frontendCalls,
+      backendRoutes: api.backendRoutes,
+      tables: sql.tables,
+      sqlRefs: sql.sqlRefs,
+    });
+
+    const now = new Date().toISOString();
+    const mapRepoEvidence = (
+      ev: (typeof secrets.evidence)[number],
+      category: AnalysisCategory,
+    ): WebsiteEvidence => ({
+      id: `repo-${ev.id}`,
+      scanId: record.id,
+      category,
+      type: ev.type === 'env_exposure' ? 'response_secret' : 'dom_issue',
+      pageUrl: `${DEMO_REPO_URL}/blob/${snapshot.commitSha.slice(0, 7)}/${ev.filePath}#L${ev.lineStart}`,
+      summary: `${ev.filePath}:${ev.lineStart}-${ev.lineEnd}`,
+      rawValue: ev.excerpt,
+      timestamp: now,
+    });
+
+    const repoEvidence: WebsiteEvidence[] = [
+      ...secrets.evidence.map((ev) => mapRepoEvidence(ev, 'security')),
+      ...api.evidence.map((ev) => mapRepoEvidence(ev, 'backend')),
+      ...sql.evidence.map((ev) => mapRepoEvidence(ev, 'database')),
+    ];
+
+    const repoFindings: WebsiteFinding[] = [...secrets.findings, ...sql.findings, ...correlated.findings].map((f) => {
+      const category: AnalysisCategory =
+        f.category === 'secrets'
+          ? 'security'
+          : f.category === 'database'
+            ? 'database'
+            : 'backend';
+      return {
+        id: `repo-${f.id}`,
+        scanId: record.id,
+        engine: category,
+        ruleId: f.ruleId,
+        severity: f.severity,
+        confidence: f.confidence,
+        status: f.status,
+        title: f.title,
+        summary: f.description,
+        impact: 'Detected in sample GitHub repository snapshot.',
+        pageUrl: f.filePath
+          ? `vibelytics-demo/pulseboard-ai:${f.filePath}${f.lineStart ? `:${f.lineStart}` : ''}`
+          : DEMO_REPO_URL,
+        evidenceIds: f.evidenceIds.map((id) => `repo-${id}`),
+        recommendation: f.recommendation,
+        detectedAt: now,
+      };
+    });
+
+    const allFindings = [
+      ...frontend.findings,
+      ...performance.findings,
+      ...security.findings,
+      ...apiNetwork.findings,
+      ...seo.findings,
+      ...repoFindings,
+    ];
+    const allEvidence = [
+      ...frontend.evidence,
+      ...performance.evidence,
+      ...security.evidence,
+      ...apiNetwork.evidence,
+      ...seo.evidence,
+      ...repoEvidence,
+    ];
+
+    const byCat = (cat: AnalysisCategory) => allFindings.filter((f) => f.engine === cat);
+    const engines: EngineSummary[] = [
+      {
+        id: 'frontend',
+        name: 'Frontend & Performance',
+        description: 'Live DOM, accessibility, console errors, mobile overflow & Paint timings.',
+        status: 'completed',
+        score: calcPillarScore(byCat('frontend')),
+        issuesCount: byCat('frontend').length,
+        limitations: ['Sample target mode: inspected curated multi-issue snapshot.'],
+      },
+      {
+        id: 'backend',
+        name: 'Backend & APIs',
+        description: 'Live API/network requests & CORS + GitHub route contract checks.',
+        status: 'completed',
+        score: calcPillarScore(byCat('backend')),
+        issuesCount: byCat('backend').length,
+        limitations: ['Sample target mode: inspected curated multi-issue snapshot.'],
+      },
+      {
+        id: 'database',
+        name: 'Database & Schema',
+        description: 'SQL migration RLS checks and backend query column drift.',
+        status: 'completed',
+        score: calcPillarScore(byCat('database')),
+        issuesCount: byCat('database').length,
+        limitations: ['Sample target mode: inspected curated multi-issue snapshot.'],
+      },
+      {
+        id: 'security',
+        name: 'Security',
+        description: 'Live HTTPS/headers/mixed content + GitHub redacted secrets & client env exposure.',
+        status: 'completed',
+        score: calcPillarScore(byCat('security')),
+        issuesCount: byCat('security').length,
+        limitations: ['Sample target mode: inspected curated multi-issue snapshot.'],
+      },
+      seo.summary,
+    ];
+
+    await pushStage(record.id, 'generating_ai', 'Generating Gemma explanation for sample audit', 88);
+    const aiExplanation = await generateWebsiteAiExplanation({
+      hostname: 'sample.vibelytics.dev',
+      targetUrl: SAMPLE_WEBSITE_URL,
+      pagesCrawled: sample.pages.length,
+      pagesInspectedInBrowser: sample.browser.pagesInspected,
+      findings: allFindings,
+      evidence: allEvidence,
+    });
+
+    const validIds = new Set(allEvidence.map((e) => e.id));
+    const validatedFindings = allFindings.filter(
+      (f) => f.evidenceIds.length > 0 && f.evidenceIds.every((id) => validIds.has(id)),
+    );
+    const scored = engines.filter((e) => e.score !== null).map((e) => e.score as number);
+    const healthScore =
+      scored.length > 0 ? Math.round(scored.reduce((a, b) => a + b, 0) / scored.length) : null;
+
+    await finalizeStageLog(record.id, 'completed', `${validatedFindings.length} sample finding(s) generated`);
+    return (await updateWebsiteScanRecord(record.id, {
+      status: 'completed',
+      stage: 'completed',
+      progressPercent: 100,
+      stageMessage: `Completed 5-layer sample audit (${validatedFindings.length} findings)`,
+      healthScore,
+      engines,
+      findings: validatedFindings,
+      evidence: allEvidence,
+      aiExplanation,
+      notAssessedChecks: ['Sample mode: ran all 5 real analyzers on the built-in multi-issue sample target.'],
+      limitations: ['Sample target (sample.vibelytics.dev + vibelytics-demo/pulseboard-ai) for demonstration.'],
+      completedAt: new Date().toISOString(),
+      durationMs: Date.now() - startedAt,
+    }))!;
+  };
+
+  if (options.scheduleBackground) {
+    options.scheduleBackground(runSample);
+    return record;
+  }
+  return runSample();
 }

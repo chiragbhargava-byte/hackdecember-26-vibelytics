@@ -6,6 +6,8 @@ import { AlertCircle, ArrowRight, Globe, GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createRealWebsiteScan } from "@/lib/api/client";
+import { DEMO_REPO_URL } from "@/lib/fixtures/demo-repo";
+import { isSampleWebsiteUrl, SAMPLE_WEBSITE_URL } from "@/lib/fixtures/sample-website";
 import { validateGitHubRepo, validateWebsiteUrl } from "@/lib/validation";
 
 interface AuditInputFormProps {
@@ -77,12 +79,14 @@ export function AuditInputForm({
   }
 
   function handleFillSample() {
-    setWebsiteInput("https://example.com");
-    setRepoInput("");
+    setWebsiteInput(SAMPLE_WEBSITE_URL);
+    setRepoInput(DEMO_REPO_URL);
     setWebsiteError(null);
     setRepoError(null);
     setStatusMessage(null);
   }
+
+  const usingSampleTarget = isSampleWebsiteUrl(websiteInput);
 
   return (
     <div id="audit-form" className={`vercel-card ${compact ? "p-4 sm:p-5" : "p-5"}`}>
@@ -158,7 +162,9 @@ export function AuditInputForm({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <p className="text-[12px] text-[#4D4D4D]">
-            SSRF-protected · Respects robots.txt · Same-origin bounded crawl
+            {usingSampleTarget
+              ? "Sample mode: runs all 5 real analyzers on a multi-issue sample site & repo"
+              : "SSRF-protected · Respects robots.txt · Same-origin bounded crawl"}
           </p>
           <Button type="submit" disabled={submitting} className="vibe-btn-primary">
             {submitting ? "Starting scan..." : submitLabel}

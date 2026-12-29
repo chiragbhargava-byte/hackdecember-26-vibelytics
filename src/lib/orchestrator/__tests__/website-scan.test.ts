@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { startWebsiteScan } from '@/lib/orchestrator/website-scan';
+import { startSampleWebsiteScan, startWebsiteScan } from '@/lib/orchestrator/website-scan';
 import {
   clearWebsiteScanMemoryCacheOnly,
   clearWebsiteScanStore,
@@ -62,5 +62,19 @@ describe('website-scan orchestrator regression tests', () => {
     const persisted = await getWebsiteScanRecordForOwner(queued.id, owner);
     expect(persisted?.status).toBe('failed');
     expect(persisted?.error).toContain('blocked');
+  });
+
+  it('runs all 5 real engines on the sample target and surfaces problems across all 5 categories', async () => {
+    const owner = 'd'.repeat(48);
+    const sample = await startSampleWebsiteScan({ ownerSessionId: owner });
+
+    expect(sample.status).toBe('completed');
+    expect(sample.healthScore).not.toBeNull();
+    const categories = new Set(sample.findings.map((f) => f.engine));
+    expect(categories.has('frontend')).toBe(true);
+    expect(categories.has('backend')).toBe(true);
+    expect(categories.has('database')).toBe(true);
+    expect(categories.has('security')).toBe(true);
+    expect(categories.has('seo')).toBe(true);
   });
 });

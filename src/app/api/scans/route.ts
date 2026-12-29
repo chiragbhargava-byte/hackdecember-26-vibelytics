@@ -1,5 +1,6 @@
 import { after, NextResponse } from 'next/server';
-import { startWebsiteScan } from '@/lib/orchestrator/website-scan';
+import { startSampleWebsiteScan, startWebsiteScan } from '@/lib/orchestrator/website-scan';
+import { isSampleWebsiteUrl } from '@/lib/fixtures/sample-website';
 import {
   listWebsiteScanRecordsForOwner,
   sanitizeWebsiteScanForClient,
@@ -43,20 +44,27 @@ export async function POST(req: Request) {
     const isServerless = Boolean(process.env.VERCEL);
     const useAsyncAfter = !isServerless || hasSharedStore;
 
-    const scan = await startWebsiteScan(syntax.url.toString(), {
-      repoUrl: body.repoUrl?.trim() || undefined,
-      ownerSessionId: sessionId,
-      maxPages: body.maxPages ?? (isServerless ? 4 : 10),
-      maxBrowserPages: body.maxBrowserPages ?? (isServerless ? 2 : 4),
-      scheduleBackground: useAsyncAfter
-        ? (task) => {
-            after(async () => {
-              await task();
-            });
-          }
-        : undefined,
-      skipBrowser: false,
-    });
+    const scheduleBackground = useAsyncAfter
+      ? (task: () => Promise<import('@/lib/types/website-scan').WebsiteScanRecord>) => {
+          after(async () => {
+            await task();
+          });
+        }
+      : undefined;
+
+    const scan = isSampleWebsiteUrl(syntax.url.toString())
+      ? await startSampleWebsiteScan({
+          ownerSessionId: sessionId,
+          scheduleBackground,
+        })
+      : await startWebsiteScan(syntax.url.toString(), {
+          repoUrl: body.repoUrl?.trim() || undefined,
+          ownerSessionId: sessionId,
+          maxPages: body.maxPages ?? (isServerless ? 4 : 10),
+          maxBrowserPages: body.maxBrowserPages ?? (isServerless ? 2 : 4),
+          scheduleBackground,
+          skipBrowser: false,
+        });
 
     const res = NextResponse.json(
       { scanId: scan.id, status: scan.status, scan: sanitizeWebsiteScanForClient(scan) },

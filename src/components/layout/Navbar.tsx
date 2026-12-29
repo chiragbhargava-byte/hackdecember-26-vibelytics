@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
   { label: "Checks", href: "/#checks" },
@@ -14,26 +16,37 @@ const NAV_LINKS = [
 ];
 
 export function Navbar() {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#00000014] bg-[#FAFAFA]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-5">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-5">
         <div className="flex items-center gap-8">
           <BrandLogo href="/" />
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-5 md:flex"
+            className="hidden items-center gap-1 md:flex"
           >
-            {NAV_LINKS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="inline-flex min-h-[34px] items-center text-[14px] font-normal text-[#4D4D4D] transition-colors duration-150 hover:text-[#171717] vibe-focus"
-              >
-                {item.label}
-              </Link>
-            ))}
+            {NAV_LINKS.map((item) => {
+              const isActive =
+                !item.href.startsWith("/#") && pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "inline-flex min-h-[34px] items-center rounded-[6px] px-3 text-[14px] font-medium transition-colors duration-150 vibe-focus",
+                    isActive
+                      ? "bg-[#EBEBEB] text-[#171717]"
+                      : "text-[#4D4D4D] hover:bg-[#EBEBEB]/60 hover:text-[#171717]"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
         </div>
 
@@ -44,7 +57,10 @@ export function Navbar() {
             </Button>
           </Link>
           <Link href="/#audit-form">
-            <Button size="sm">Test your build</Button>
+            <Button size="sm" className="vibe-btn-primary">
+              Test your build
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </Link>
         </div>
 
@@ -66,16 +82,26 @@ export function Navbar() {
           className="border-t border-[#00000014] bg-[#FFFFFF] px-5 py-4 md:hidden"
         >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-[44px] items-center rounded-[6px] px-3 text-[15px] text-[#4D4D4D] hover:bg-[#FAFAFA] hover:text-[#171717] vibe-focus"
-              >
-                {item.label}
-              </Link>
-            ))}
+            {NAV_LINKS.map((item) => {
+              const isActive =
+                !item.href.startsWith("/#") && pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    "flex min-h-[44px] items-center rounded-[6px] px-3 text-[15px] vibe-focus",
+                    isActive
+                      ? "bg-[#EBEBEB] font-medium text-[#171717]"
+                      : "text-[#4D4D4D] hover:bg-[#FAFAFA] hover:text-[#171717]"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
             <div className="mt-3 flex flex-col gap-2 border-t border-[#00000014] pt-3">
               <Link href="/results" onClick={() => setMobileOpen(false)}>
                 <Button variant="outline" className="w-full">
@@ -83,7 +109,10 @@ export function Navbar() {
                 </Button>
               </Link>
               <Link href="/#audit-form" onClick={() => setMobileOpen(false)}>
-                <Button className="w-full">Test your build</Button>
+                <Button className="w-full vibe-btn-primary">
+                  Test your build
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
               </Link>
             </div>
           </div>

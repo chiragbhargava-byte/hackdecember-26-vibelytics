@@ -13,9 +13,9 @@ export default function LandingPage() {
       <Navbar />
       <main className="flex-1">
         <HeroSection />
+        <GemmaSection />
         <FeaturesSection />
         <EnginesShowcase />
-        <GemmaSection />
         <HowItWorksSection />
         <FieldCtaSection />
       </main>

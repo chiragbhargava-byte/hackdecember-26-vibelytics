@@ -4,8 +4,18 @@ import * as React from "react";
 import { Check, Copy } from "lucide-react";
 import { AuditInputForm } from "@/components/landing/AuditInputForm";
 
-const FIX_AFTER_SNIPPET = `// src/app/api/admin/route.ts (server-only)
-const supabase = createClient(
+const FIX_AFTER_SNIPPET = `// 1. Rotate/revoke the leaked service_role key in Supabase first.
+// 2. src/app/api/admin/route.ts (server-only)
+const authClient = await createServerClient();
+const { data: { user } } = await authClient.auth.getUser();
+if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+// Role from server-trusted app_metadata/DB, never req.body or user_metadata
+if (user.app_metadata?.role !== "admin") {
+  return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+}
+
+const adminDb = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );`;
@@ -88,7 +98,7 @@ const supabase = createClient(
 
                 <div className="p-4">
                   <p className="mb-2 text-[14px] font-medium text-[#14532d]">
-                    After — isolated on server route
+                    After — 1. Rotate key, then verify session &amp; server-trusted role
                   </p>
                   <pre className="overflow-x-auto rounded-[6px] bg-[#FAFAFA] p-3 font-mono text-[12px] leading-[1.67] text-[#171717] shadow-[0_0_0_1px_rgb(235,235,235)]">
                     <code>{FIX_AFTER_SNIPPET}</code>
@@ -100,8 +110,10 @@ const supabase = createClient(
                     What stopped breaking
                   </p>
                   <p className="text-[14px] leading-[1.43] text-[#4D4D4D]">
-                    Visitors can no longer extract your service role key from
-                    client JavaScript or bypass Row Level Security.
+                    Revoking the leaked key invalidates extracted tokens, and
+                    checking session (401) plus a server-trusted admin role
+                    (403, never request body or user_metadata) prevents RLS
+                    bypass.
                   </p>
                 </div>
               </div>

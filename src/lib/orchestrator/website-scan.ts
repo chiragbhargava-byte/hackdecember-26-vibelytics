@@ -31,6 +31,7 @@ import type {
 
 export interface StartWebsiteScanOptions {
   repoUrl?: string;
+  ownerSessionId?: string;
   maxPages?: number;
   maxBrowserPages?: number;
   background?: boolean;
@@ -104,6 +105,7 @@ export async function startWebsiteScan(
     targetUrl: rawUrl.trim(),
     hostname: initialHost,
     repoUrl: options.repoUrl?.trim() || undefined,
+    ownerSessionId: options.ownerSessionId,
   });
 
   const run = async (): Promise<WebsiteScanRecord> => {
@@ -266,7 +268,7 @@ export async function startWebsiteScan(
             for (const ev of api.evidence) repoEvidence.push(mapRepoEvidence(ev, 'backend'));
             for (const ev of sql.evidence) repoEvidence.push(mapRepoEvidence(ev, 'database'));
 
-            for (const f of [...secrets.findings, ...correlated.findings]) {
+            for (const f of [...secrets.findings, ...sql.findings, ...correlated.findings]) {
               const category: AnalysisCategory =
                 f.category === 'secrets'
                   ? 'security'

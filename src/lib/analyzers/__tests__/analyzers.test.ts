@@ -76,4 +76,91 @@ describe('deterministic analyzers', () => {
       ]),
     );
   });
+
+  it('flags public table with RLS never enabled or later disabled as critical', () => {
+    const base = getDemoRepoSnapshot();
+    const res = analyzeSqlMigrations('scan-rls-disabled', {
+      ...base,
+      files: [
+        {
+          path: 'supabase/migrations/001_init.sql',
+          content: `CREATE TABLE public.invoices (id uuid PRIMARY KEY, user_id uuid);\nCREATE TABLE public.notes (id uuid PRIMARY KEY, user_id uuid);\nALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;`,
+          sizeBytes: 150,
+        },
+        {
+          path: 'supabase/migrations/002_disable.sql',
+          content: `ALTER TABLE public.notes DISABLE ROW LEVEL SECURITY;`,
+          sizeBytes: 50,
+        },
+      ],
+    });
+
+    expect(res.findings).toHaveLength(2);
+    expect(res.findings.every((f) => f.severity === 'critical' && f.ruleId === 'DB-RLS-DISABLED')).toBe(true);
+    expect(res.findings[0].description).toContain('anon/authenticated');
+  });
+
+  it('flags RLS enabled with no policy as info (default deny)', () => {
+    const base = getDemoRepoSnapshot();
+    const res = analyzeSqlMigrations('scan-rls-nopolicy', {
+      ...base,
+      files: [
+        {
+          path: 'supabase/migrations/001_init.sql',
+          content: `CREATE TABLE public.invoices (id uuid PRIMARY KEY, user_id uuid);\nALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;`,
+          sizeBytes: 120,
+        },
+      ],
+    });
+
+    expect(res.findings).toHaveLength(1);
+    expect(res.findings[0].severity).toBe('info');
+    expect(res.findings[0].ruleId).toBe('DB-RLS-NO-POLICY');
+    expect(res.findings[0].description).toContain('denied by default');
+  });
+
+  it('flags USING (true) / WITH CHECK (true) for client writes as high and SELECT as medium warning, ignoring service_role', () => {
+    const base = getDemoRepoSnapshot();
+    const res = analyzeSqlMigrations('scan-rls-permissive', {
+      ...base,
+      files: [
+        {
+          path: 'supabase/migrations/001_init.sql',
+          content: [
+            'CREATE TABLE public.posts (id uuid PRIMARY KEY, user_id uuid);',
+            'ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;',
+            'CREATE POLICY "Public read" ON public.posts FOR SELECT TO anon USING (true);',
+            'CREATE POLICY "Open insert" ON public.posts FOR INSERT TO authenticated WITH CHECK (true);',
+            'CREATE POLICY "Service admin" ON public.posts FOR ALL TO service_role USING (true) WITH CHECK (true);',
+          ].join('\n'),
+          sizeBytes: 300,
+        },
+      ],
+    });
+
+    expect(res.findings).toHaveLength(2);
+    expect(res.findings.find((f) => f.ruleId === 'DB-RLS-PERMISSIVE-SELECT')?.severity).toBe('medium');
+    expect(res.findings.find((f) => f.ruleId === 'DB-RLS-PERMISSIVE-WRITE')?.severity).toBe('high');
+    expect(res.findings.some((f) => f.title.includes('Service admin'))).toBe(false);
+  });
+
+  it('produces no RLS finding for a correct owner-only policy', () => {
+    const base = getDemoRepoSnapshot();
+    const res = analyzeSqlMigrations('scan-rls-owner', {
+      ...base,
+      files: [
+        {
+          path: 'supabase/migrations/001_init.sql',
+          content: [
+            'CREATE TABLE public.invoices (id uuid PRIMARY KEY, user_id uuid);',
+            'ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;',
+            'CREATE POLICY "Owner access" ON public.invoices FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);',
+          ].join('\n'),
+          sizeBytes: 240,
+        },
+      ],
+    });
+
+    expect(res.findings).toHaveLength(0);
+  });
 });

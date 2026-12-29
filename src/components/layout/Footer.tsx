@@ -31,11 +31,10 @@ export function Footer() {
           <div className="flex flex-col gap-3 md:col-span-5">
             <BrandLogo href="/" />
             <p className="max-w-sm text-[14px] leading-[1.5] text-[#4D4D4D]">
-              Live URL &amp; GitHub repository auditor for Frontend, Backend,
-              Database, Security &amp; SEO.
+              Live URL &amp; GitHub repository auditor for vibe-coded web apps.
             </p>
             <span className="text-[12px] text-[#71717B]">
-              Read-only · SSRF-guarded · Zero SDK required
+              Read-only · Zero SDK required
             </span>
           </div>
 
@@ -73,30 +72,35 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Audit Layers */}
+          {/* Five Checks */}
           <div className="flex flex-col gap-2.5 md:col-span-3">
             <span className="text-[13px] font-medium text-[#171717]">
-              Audit layers
+              Checks
             </span>
             <ul className="flex flex-col gap-1.5 text-[13px] text-[#4D4D4D]">
               <li>
                 <Link href="/#checks" className="hover:text-[#171717] vibe-focus rounded">
-                  Frontend &amp; Performance
+                  Frontend
                 </Link>
               </li>
               <li>
                 <Link href="/#checks" className="hover:text-[#171717] vibe-focus rounded">
-                  Backend &amp; APIs
+                  Backend
                 </Link>
               </li>
               <li>
                 <Link href="/#checks" className="hover:text-[#171717] vibe-focus rounded">
-                  Database &amp; Schema
+                  Database
                 </Link>
               </li>
               <li>
                 <Link href="/#checks" className="hover:text-[#171717] vibe-focus rounded">
-                  Security &amp; SEO
+                  Security
+                </Link>
+              </li>
+              <li>
+                <Link href="/#checks" className="hover:text-[#171717] vibe-focus rounded">
+                  SEO
                 </Link>
               </li>
             </ul>

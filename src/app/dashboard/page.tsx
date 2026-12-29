@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { listWebsiteScanRecords } from '@/lib/store/website-scan-store';
+import { cookies } from 'next/headers';
+import { listWebsiteScanRecordsForOwner } from '@/lib/store/website-scan-store';
+import { isValidVisitorSessionId, VISITOR_SESSION_COOKIE } from '@/lib/security/session';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuditInputForm } from '@/components/landing/AuditInputForm';
 import { Badge } from '@/components/ui/badge';
@@ -7,8 +9,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export const dynamic = 'force-dynamic';
 
-export default function DashboardPage() {
-  const scans = listWebsiteScanRecords();
+export default async function DashboardPage() {
+  const cookieStore = await cookies();
+  const rawSid = cookieStore.get(VISITOR_SESSION_COOKIE)?.value;
+  const sessionId = isValidVisitorSessionId(rawSid) ? rawSid : undefined;
+  const scans = listWebsiteScanRecordsForOwner(sessionId);
   const completed = scans.filter((s) => s.status === 'completed' || s.status === 'partial');
   const totalFindings = completed.reduce((acc, s) => acc + s.findings.length, 0);
   const scored = completed.filter((s) => s.healthScore !== null).map((s) => s.healthScore as number);

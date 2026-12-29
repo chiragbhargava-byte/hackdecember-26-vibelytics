@@ -77,7 +77,26 @@ export async function inspectPagesWithPlaywright(
   const discoveredInternalLinks = new Set<string>();
 
   const executablePath = findBrowserExecutable();
-  if (!executablePath) {
+  let launchExecutablePath = executablePath;
+  let launchArgs = [
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-gpu',
+  ];
+
+  if (!launchExecutablePath && process.platform === 'linux') {
+    try {
+      const sparticuz = await import('@sparticuz/chromium');
+      const chromiumPkg = sparticuz.default ?? sparticuz;
+      launchExecutablePath = await chromiumPkg.executablePath();
+      launchArgs = [...chromiumPkg.args, '--no-sandbox', '--disable-setuid-sandbox'];
+    } catch {
+      // fall through to unavailable check below
+    }
+  }
+
+  if (!launchExecutablePath) {
     return {
       available: false,
       error: 'No Chromium/Chrome executable found for Playwright browser inspection.',
@@ -95,14 +114,9 @@ export async function inspectPagesWithPlaywright(
   try {
     const { chromium } = await import('playwright-core');
     browser = await chromium.launch({
-      executablePath,
+      executablePath: launchExecutablePath,
       headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-      ],
+      args: launchArgs,
     });
 
     const browserVersion = browser.version();

@@ -27,10 +27,10 @@ export async function POST(req: Request) {
     const isServerless = Boolean(process.env.VERCEL);
     const scan = await startWebsiteScan(syntax.url.toString(), {
       repoUrl: body.repoUrl?.trim() || undefined,
-      maxPages: body.maxPages ?? (isServerless ? 5 : 10),
-      maxBrowserPages: body.maxBrowserPages,
+      maxPages: body.maxPages ?? (isServerless ? 4 : 10),
+      maxBrowserPages: body.maxBrowserPages ?? (isServerless ? 2 : 4),
       background: !isServerless,
-      skipBrowser: isServerless,
+      skipBrowser: false,
     });
 
     return NextResponse.json({ scanId: scan.id, status: scan.status, scan }, { status: 201 });

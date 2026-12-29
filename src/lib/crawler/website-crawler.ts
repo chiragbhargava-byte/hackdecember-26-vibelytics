@@ -133,23 +133,41 @@ export async function safeHttpFetch(
       throw new Error(guard.error);
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res: Response | undefined;
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        res = await fetch(guard.normalizedUrl, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            'User-Agent': 'VibelyticsBot/1.0 (+https://vibelytics.dev)',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+          },
+          signal: controller.signal,
+        });
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 500));
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    }
 
-    let res: Response;
-    try {
-      res = await fetch(guard.normalizedUrl, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-          'User-Agent': 'VibelyticsBot/1.0 (+https://vibelytics.dev)',
-          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.9',
-        },
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timer);
+    if (!res) {
+      const cause =
+        lastErr && typeof lastErr === 'object' && 'cause' in lastErr
+          ? (lastErr as { cause?: { code?: string; message?: string } }).cause
+          : undefined;
+      const baseMsg = lastErr instanceof Error ? lastErr.message : 'Network fetch failed';
+      const detail = cause?.code || cause?.message;
+      throw new Error(detail ? `${baseMsg} (${detail})` : baseMsg);
     }
 
     const isRedirect = res.status >= 300 && res.status < 400;

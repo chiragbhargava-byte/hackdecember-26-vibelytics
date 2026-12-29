@@ -53,12 +53,19 @@ export function ScanProgressView({ scanId, websiteUrl }: ScanProgressViewProps) 
 
     let cancelled = false;
     let timer: number | undefined;
+    let consecutiveErrors = 0;
+    const pollStartedAt = Date.now();
 
     async function poll() {
       if (cancelled || !scanId) return;
+      if (Date.now() - pollStartedAt > 95_000) {
+        setError("Scan timed out while waiting for completion. Please retry.");
+        return;
+      }
       try {
         const data = await getRealWebsiteScan(scanId);
         if (cancelled) return;
+        consecutiveErrors = 0;
         setScan(data);
         setError(data.status === "failed" ? (data.error ?? "Scan failed.") : null);
 
@@ -73,9 +80,14 @@ export function ScanProgressView({ scanId, websiteUrl }: ScanProgressViewProps) 
         if (data.status === "failed") {
           return;
         }
-        timer = window.setTimeout(poll, 400);
+        timer = window.setTimeout(poll, 450);
       } catch (err) {
         if (cancelled) return;
+        consecutiveErrors += 1;
+        if (consecutiveErrors < 3) {
+          timer = window.setTimeout(poll, 800);
+          return;
+        }
         setError(err instanceof Error ? err.message : "Failed to fetch scan status.");
       }
     }

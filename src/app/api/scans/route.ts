@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { startWebsiteScan } from '@/lib/orchestrator/website-scan';
 import {
   listWebsiteScanRecordsForOwner,
@@ -16,7 +16,8 @@ export const maxDuration = 60;
 
 export async function GET(req: Request) {
   const sessionId = getVisitorSessionIdFromRequest(req);
-  const scans = listWebsiteScanRecordsForOwner(sessionId).map(sanitizeWebsiteScanForClient);
+  const records = await listWebsiteScanRecordsForOwner(sessionId);
+  const scans = records.map(sanitizeWebsiteScanForClient);
   return NextResponse.json({ scans });
 }
 
@@ -36,13 +37,24 @@ export async function POST(req: Request) {
     }
 
     const { sessionId, isNew } = getOrCreateVisitorSessionId(req);
+    const hasSharedStore = Boolean(
+      process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
+    );
     const isServerless = Boolean(process.env.VERCEL);
+    const useAsyncAfter = !isServerless || hasSharedStore;
+
     const scan = await startWebsiteScan(syntax.url.toString(), {
       repoUrl: body.repoUrl?.trim() || undefined,
       ownerSessionId: sessionId,
       maxPages: body.maxPages ?? (isServerless ? 4 : 10),
       maxBrowserPages: body.maxBrowserPages ?? (isServerless ? 2 : 4),
-      background: !isServerless,
+      scheduleBackground: useAsyncAfter
+        ? (task) => {
+            after(async () => {
+              await task();
+            });
+          }
+        : undefined,
       skipBrowser: false,
     });
 

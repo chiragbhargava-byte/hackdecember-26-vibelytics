@@ -34,7 +34,8 @@ export interface StartWebsiteScanOptions {
   ownerSessionId?: string;
   maxPages?: number;
   maxBrowserPages?: number;
-  background?: boolean;
+  overallTimeoutMs?: number;
+  scheduleBackground?: (task: () => Promise<WebsiteScanRecord>) => void;
   skipBrowser?: boolean;
 }
 
@@ -44,14 +45,14 @@ function calcPillarScore(findings: WebsiteFinding[]): number {
   return Math.max(0, 100 - total);
 }
 
-function pushStage(
+async function pushStage(
   scanId: string,
   stage: WebsiteScanStage,
   label: string,
   progressPercent: number,
   detail?: string,
 ) {
-  const existing = getWebsiteScanRecord(scanId);
+  const existing = await getWebsiteScanRecord(scanId);
   if (!existing) return;
   const now = new Date().toISOString();
   const prevLog: StageLogEntry[] = existing.stageLog.map((entry) =>
@@ -67,7 +68,7 @@ function pushStage(
     startedAt: now,
   });
 
-  updateWebsiteScanRecord(scanId, {
+  await updateWebsiteScanRecord(scanId, {
     status: 'running',
     stage,
     progressPercent,
@@ -76,8 +77,8 @@ function pushStage(
   });
 }
 
-function finalizeStageLog(scanId: string, finalStatus: 'completed' | 'failed', detail?: string) {
-  const existing = getWebsiteScanRecord(scanId);
+async function finalizeStageLog(scanId: string, finalStatus: 'completed' | 'failed', detail?: string) {
+  const existing = await getWebsiteScanRecord(scanId);
   if (!existing) return;
   const now = new Date().toISOString();
   const nextLog: StageLogEntry[] = existing.stageLog.map((entry) =>
@@ -85,7 +86,7 @@ function finalizeStageLog(scanId: string, finalStatus: 'completed' | 'failed', d
       ? { ...entry, status: finalStatus, detail: detail ?? entry.detail, finishedAt: now }
       : entry,
   );
-  updateWebsiteScanRecord(scanId, { stageLog: nextLog });
+  await updateWebsiteScanRecord(scanId, { stageLog: nextLog });
 }
 
 export async function startWebsiteScan(
@@ -101,43 +102,45 @@ export async function startWebsiteScan(
     // will fail in validation stage below
   }
 
-  const record = createWebsiteScanRecord({
+  const record = await createWebsiteScanRecord({
     targetUrl: rawUrl.trim(),
     hostname: initialHost,
     repoUrl: options.repoUrl?.trim() || undefined,
     ownerSessionId: options.ownerSessionId,
   });
 
-  const run = async (): Promise<WebsiteScanRecord> => {
+  const overallTimeoutMs = options.overallTimeoutMs ?? (process.env.VERCEL ? 50_000 : 90_000);
+
+  const executeScan = async (): Promise<WebsiteScanRecord> => {
     try {
       // Stage 1: Validate target & SSRF guard
-      pushStage(record.id, 'validating_target', 'Validating target URL & DNS', 5);
+      await pushStage(record.id, 'validating_target', 'Validating target URL & DNS', 5);
       const guard = await validatePublicUrl(rawUrl);
       if (!guard.ok) {
-        finalizeStageLog(record.id, 'failed', guard.error);
-        return updateWebsiteScanRecord(record.id, {
+        await finalizeStageLog(record.id, 'failed', guard.error);
+        return (await updateWebsiteScanRecord(record.id, {
           status: 'failed',
           stage: 'failed',
           stageMessage: guard.error,
           error: guard.error,
           durationMs: Date.now() - startedAt,
-        })!;
+        }))!;
       }
 
-      updateWebsiteScanRecord(record.id, {
+      await updateWebsiteScanRecord(record.id, {
         targetUrl: guard.normalizedUrl,
         finalUrl: guard.normalizedUrl,
         hostname: guard.hostname,
       });
 
       // Stage 2-4: Fetch homepage, discover links, crawl website
-      pushStage(record.id, 'fetching_homepage', 'Fetching homepage', 12, `GET ${guard.normalizedUrl}`);
+      await pushStage(record.id, 'fetching_homepage', 'Fetching homepage', 12, `GET ${guard.normalizedUrl}`);
       const crawl = await crawlWebsite(guard.normalizedUrl, {
         maxPages: options.maxPages ?? 10,
         maxDepth: 3,
         onProgress: ({ crawled, discovered, currentUrl }) => {
           const pct = Math.min(45, 16 + Math.round((crawled / Math.max(1, options.maxPages ?? 10)) * 29));
-          updateWebsiteScanRecord(record.id, {
+          void updateWebsiteScanRecord(record.id, {
             stage: crawled === 0 ? 'discovering_pages' : 'crawling_website',
             progressPercent: pct,
             pagesCrawled: crawled,
@@ -147,7 +150,7 @@ export async function startWebsiteScan(
         },
       });
 
-      updateWebsiteScanRecord(record.id, {
+      await updateWebsiteScanRecord(record.id, {
         finalUrl: crawl.finalStartUrl,
         hostname: new URL(crawl.finalStartUrl).hostname,
         pages: crawl.pages,
@@ -163,27 +166,27 @@ export async function startWebsiteScan(
           (crawl.pages[0]?.statusCode
             ? `Target returned HTTP ${crawl.pages[0].statusCode}`
             : 'Target website was unreachable.');
-        finalizeStageLog(record.id, 'failed', homeErr);
-        return updateWebsiteScanRecord(record.id, {
+        await finalizeStageLog(record.id, 'failed', homeErr);
+        return (await updateWebsiteScanRecord(record.id, {
           status: 'failed',
           stage: 'failed',
           progressPercent: 100,
           stageMessage: homeErr,
           error: homeErr,
           durationMs: Date.now() - startedAt,
-        })!;
+        }))!;
       }
 
       // Stage 5-7: Launch Playwright & inspect rendered pages + network
       let browserResult;
       if (!options.skipBrowser) {
-        pushStage(record.id, 'launching_browser', 'Launching headless Chromium', 48);
+        await pushStage(record.id, 'launching_browser', 'Launching headless Chromium', 48);
         const browserTargetUrls = reachablePages.slice(0, options.maxBrowserPages ?? 4).map((p) => p.finalUrl);
         browserResult = await inspectPagesWithPlaywright(browserTargetUrls, crawl.origin, {
           maxPages: options.maxBrowserPages ?? 4,
           onPageProgress: (pageUrl, idx, total) => {
             const pct = 50 + Math.round((idx / Math.max(1, total)) * 18);
-            updateWebsiteScanRecord(record.id, {
+            void updateWebsiteScanRecord(record.id, {
               stage: idx === total ? 'collecting_network' : 'inspecting_pages',
               progressPercent: pct,
               pagesInspectedInBrowser: idx,
@@ -191,14 +194,14 @@ export async function startWebsiteScan(
             });
           },
         });
-        updateWebsiteScanRecord(record.id, {
+        await updateWebsiteScanRecord(record.id, {
           browser: browserResult,
           pagesInspectedInBrowser: browserResult.pagesInspected,
         });
       }
 
       // Stage 8: Run 5-layer analysis engines (Live URL + optional GitHub repo)
-      pushStage(record.id, 'running_engines', 'Running Frontend, Backend, Database, Security & SEO engines', 72);
+      await pushStage(record.id, 'running_engines', 'Running Frontend, Backend, Database, Security & SEO engines', 72);
       const frontend = runFrontendEngine(record.id, crawl.pages, browserResult);
       const performance = runPerformanceEngine(record.id, crawl.pages, browserResult);
       const security = runSecurityEngine(record.id, crawl.pages);
@@ -217,11 +220,11 @@ export async function startWebsiteScan(
       if (record.repoUrl) {
         const parsedRepo = parseGitHubRepoUrl(record.repoUrl);
         if (!parsedRepo.ok) {
-          updateWebsiteScanRecord(record.id, { repoError: parsedRepo.error });
+          await updateWebsiteScanRecord(record.id, { repoError: parsedRepo.error });
           repoLimitations.push(`GitHub repo skipped: ${parsedRepo.error}`);
         } else {
           try {
-            updateWebsiteScanRecord(record.id, {
+            await updateWebsiteScanRecord(record.id, {
               stageMessage: `Fetching commit-pinned snapshot from ${parsedRepo.owner}/${parsedRepo.repo}`,
             });
             const snapshot = await fetchBoundedSnapshot({
@@ -242,7 +245,7 @@ export async function startWebsiteScan(
             });
 
             repoInspected = true;
-            updateWebsiteScanRecord(record.id, {
+            await updateWebsiteScanRecord(record.id, {
               repoCommitSha: snapshot.commitSha,
               repoRef: snapshot.ref,
               repoFrameworks: discovery.frameworks,
@@ -300,7 +303,7 @@ export async function startWebsiteScan(
             if (snapshot.warnings.length > 0) repoLimitations.push(...snapshot.warnings);
           } catch (err) {
             const msg = err instanceof Error ? err.message : 'GitHub snapshot failed';
-            updateWebsiteScanRecord(record.id, { repoError: msg });
+            await updateWebsiteScanRecord(record.id, { repoError: msg });
             repoLimitations.push(`GitHub inspection failed: ${msg}`);
             dbStatus = 'failed';
             dbLimitations = [`GitHub database inspection failed: ${msg}`];
@@ -383,7 +386,7 @@ export async function startWebsiteScan(
       ];
 
       // Stage 9: AI Explanation grounded in real evidence (Gemma priority + fallback)
-      pushStage(record.id, 'generating_ai', 'Generating evidence-grounded Gemma explanation', 88);
+      await pushStage(record.id, 'generating_ai', 'Generating evidence-grounded Gemma explanation', 88);
       const aiExplanation = await generateWebsiteAiExplanation({
         hostname: new URL(crawl.finalStartUrl).hostname,
         targetUrl: crawl.finalStartUrl,
@@ -394,14 +397,14 @@ export async function startWebsiteScan(
       });
 
       // Stage 10: Validate findings against collected evidence IDs
-      pushStage(record.id, 'validating_findings', 'Validating finding-to-evidence integrity', 94);
+      await pushStage(record.id, 'validating_findings', 'Validating finding-to-evidence integrity', 94);
       const validEvidenceIds = new Set(allEvidence.map((e) => e.id));
       const validatedFindings = allFindings.filter(
         (f) => f.evidenceIds.length > 0 && f.evidenceIds.every((id) => validEvidenceIds.has(id)),
       );
 
       // Stage 11: Build final report
-      pushStage(record.id, 'building_report', 'Building final 5-layer report', 98);
+      await pushStage(record.id, 'building_report', 'Building final 5-layer report', 98);
       const scoredEngines = engines.filter((e) => e.score !== null).map((e) => e.score as number);
       const healthScore =
         scoredEngines.length > 0
@@ -424,10 +427,10 @@ export async function startWebsiteScan(
         crawl.crawlMap.pagesFailed > 0 || (browserResult !== undefined && !browserResult.available);
       const finalStatus = hasPartialFailure ? 'partial' : 'completed';
 
-      finalizeStageLog(record.id, 'completed', `${validatedFindings.length} finding(s) verified`);
+      await finalizeStageLog(record.id, 'completed', `${validatedFindings.length} finding(s) verified`);
       const completedAt = new Date().toISOString();
 
-      return updateWebsiteScanRecord(record.id, {
+      return (await updateWebsiteScanRecord(record.id, {
         status: finalStatus,
         stage: finalStatus,
         progressPercent: 100,
@@ -444,23 +447,51 @@ export async function startWebsiteScan(
         limitations,
         completedAt,
         durationMs: Date.now() - startedAt,
-      })!;
+      }))!;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unexpected scan error';
-      finalizeStageLog(record.id, 'failed', msg);
-      return updateWebsiteScanRecord(record.id, {
+      await finalizeStageLog(record.id, 'failed', msg);
+      return (await updateWebsiteScanRecord(record.id, {
         status: 'failed',
         stage: 'failed',
         progressPercent: 100,
         stageMessage: msg,
         error: msg,
         durationMs: Date.now() - startedAt,
-      })!;
+      }))!;
     }
   };
 
-  if (options.background) {
-    void run();
+  const run = async (): Promise<WebsiteScanRecord> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        executeScan(),
+        new Promise<WebsiteScanRecord>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`Scan timed out after ${Math.round(overallTimeoutMs / 1000)}s.`)),
+            overallTimeoutMs,
+          );
+        }),
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Scan timed out.';
+      await finalizeStageLog(record.id, 'failed', msg);
+      return (await updateWebsiteScanRecord(record.id, {
+        status: 'failed',
+        stage: 'failed',
+        progressPercent: 100,
+        stageMessage: msg,
+        error: msg,
+        durationMs: Date.now() - startedAt,
+      }))!;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  if (options.scheduleBackground) {
+    options.scheduleBackground(run);
     return record;
   }
   return run();

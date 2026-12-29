@@ -13,7 +13,7 @@ export default async function DashboardPage() {
   const cookieStore = await cookies();
   const rawSid = cookieStore.get(VISITOR_SESSION_COOKIE)?.value;
   const sessionId = isValidVisitorSessionId(rawSid) ? rawSid : undefined;
-  const scans = listWebsiteScanRecordsForOwner(sessionId);
+  const scans = await listWebsiteScanRecordsForOwner(sessionId);
   const completed = scans.filter((s) => s.status === 'completed' || s.status === 'partial');
   const totalFindings = completed.reduce((acc, s) => acc + s.findings.length, 0);
   const scored = completed.filter((s) => s.healthScore !== null).map((s) => s.healthScore as number);

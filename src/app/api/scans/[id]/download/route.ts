@@ -9,7 +9,7 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const sessionId = getVisitorSessionIdFromRequest(req);
-  const scan = getWebsiteScanRecordForOwner(id, sessionId);
+  const scan = await getWebsiteScanRecordForOwner(id, sessionId);
   if (!scan) {
     return NextResponse.json({ error: 'Scan report not found.' }, { status: 404 });
   }

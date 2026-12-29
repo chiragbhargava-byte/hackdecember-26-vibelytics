@@ -21,8 +21,8 @@ export default async function ResultsPage({
   const sessionId = isValidVisitorSessionId(rawSid) ? rawSid : undefined;
 
   const serverScan = targetId
-    ? getWebsiteScanRecordForOwner(targetId, sessionId)
-    : listWebsiteScanRecordsForOwner(sessionId)[0];
+    ? await getWebsiteScanRecordForOwner(targetId, sessionId)
+    : (await listWebsiteScanRecordsForOwner(sessionId))[0];
 
   return (
     <ResultsClientLoader

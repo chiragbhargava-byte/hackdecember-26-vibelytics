@@ -130,6 +130,39 @@ export function normalizePublicUrlSyntax(rawUrl: string): { ok: true; url: URL }
   return { ok: true, url: parsed };
 }
 
+async function resolvePublicDnsViaDoh(host: string): Promise<string[]> {
+  const ips: string[] = [];
+  for (const recordType of ['A', 'AAAA'] as const) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      try {
+        const res = await fetch(
+          `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${recordType}`,
+          {
+            headers: { Accept: 'application/dns-json' },
+            signal: controller.signal,
+          },
+        );
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          Answer?: Array<{ type: number; data: string }>;
+        };
+        for (const ans of data.Answer ?? []) {
+          if ((ans.type === 1 || ans.type === 28) && net.isIP(ans.data)) {
+            ips.push(ans.data);
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      // ignore individual record-type DoH failure
+    }
+  }
+  return Array.from(new Set(ips));
+}
+
 export async function validatePublicUrl(rawUrl: string): Promise<UrlGuardResult> {
   const syntax = normalizePublicUrlSyntax(rawUrl);
   if (!syntax.ok) return syntax;
@@ -146,21 +179,27 @@ export async function validatePublicUrl(rawUrl: string): Promise<UrlGuardResult>
   } else {
     try {
       const lookups = await dns.lookup(host, { all: true, verbatim: true });
-      if (!lookups.length) {
-        return { ok: false, error: `DNS lookup returned no addresses for ${host}.` };
-      }
-      for (const entry of lookups) {
-        if (isBlockedIp(entry.address)) {
-          return {
-            ok: false,
-            error: `Host "${host}" resolved to a blocked private/reserved IP (${entry.address}).`,
-          };
-        }
-      }
       resolvedIps = lookups.map((l) => l.address);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'DNS resolution failed';
-      return { ok: false, error: `Could not resolve hostname "${host}": ${msg}` };
+      const dohIps = await resolvePublicDnsViaDoh(host);
+      if (dohIps.length > 0) {
+        resolvedIps = dohIps;
+      } else {
+        const msg = err instanceof Error ? err.message : 'DNS resolution failed';
+        return { ok: false, error: `Could not resolve hostname "${host}": ${msg}` };
+      }
+    }
+
+    if (!resolvedIps.length) {
+      return { ok: false, error: `DNS lookup returned no addresses for ${host}.` };
+    }
+    for (const ip of resolvedIps) {
+      if (isBlockedIp(ip)) {
+        return {
+          ok: false,
+          error: `Host "${host}" resolved to a blocked private/reserved IP (${ip}).`,
+        };
+      }
     }
   }
 

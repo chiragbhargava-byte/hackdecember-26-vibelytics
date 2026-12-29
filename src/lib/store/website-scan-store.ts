@@ -1,23 +1,159 @@
 import crypto from 'crypto';
+import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
 import type { WebsiteScanRecord } from '@/lib/types/website-scan';
 
 const g = globalThis as typeof globalThis & {
   __vibelyticsWebsiteScanStore?: Map<string, WebsiteScanRecord>;
+  __vibelyticsStoreWriteChain?: Promise<void>;
 };
 
-function getStore(): Map<string, WebsiteScanRecord> {
+function getMemoryCache(): Map<string, WebsiteScanRecord> {
   if (!g.__vibelyticsWebsiteScanStore) {
     g.__vibelyticsWebsiteScanStore = new Map<string, WebsiteScanRecord>();
   }
   return g.__vibelyticsWebsiteScanStore;
 }
 
-export function createWebsiteScanRecord(input: {
+function getRedisConfig(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  if (url && token) {
+    return { url: url.replace(/\/$/, ''), token };
+  }
+  return null;
+}
+
+function getScanStoreDir(): string {
+  return process.env.SCAN_STORE_DIR ?? path.join(os.tmpdir(), 'vibelytics-scans');
+}
+
+function getScanFilePath(id: string): string {
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
+  return path.join(getScanStoreDir(), `${safeId}.json`);
+}
+
+function enqueueDiskWrite<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = g.__vibelyticsStoreWriteChain ?? Promise.resolve();
+  const next = prev.then(fn, fn);
+  g.__vibelyticsStoreWriteChain = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
+async function redisCommand<T = unknown>(args: string[]): Promise<T | null> {
+  const cfg = getRedisConfig();
+  if (!cfg) return null;
+  const res = await fetch(cfg.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(args),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    throw new Error(`Persistent Redis store error (HTTP ${res.status})`);
+  }
+  const data = (await res.json()) as { result?: T };
+  return data.result ?? null;
+}
+
+async function persistRecord(record: WebsiteScanRecord): Promise<void> {
+  getMemoryCache().set(record.id, record);
+
+  const redis = getRedisConfig();
+  if (redis) {
+    const key = `vibelytics:scan:${record.id}`;
+    const indexKey = record.ownerSessionId
+      ? `vibelytics:owner:${record.ownerSessionId}`
+      : 'vibelytics:owner:anonymous';
+    await redisCommand(['SET', key, JSON.stringify(record), 'EX', String(60 * 60 * 24 * 7)]);
+    await redisCommand(['ZADD', indexKey, String(Date.parse(record.createdAt) || Date.now()), record.id]);
+    return;
+  }
+
+  await enqueueDiskWrite(async () => {
+    const dir = getScanStoreDir();
+    await fs.mkdir(dir, { recursive: true });
+    const target = getScanFilePath(record.id);
+    const tmp = `${target}.${crypto.randomUUID()}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(record), 'utf8');
+    await fs.rename(tmp, target);
+  });
+}
+
+async function loadRecordFromBackend(id: string): Promise<WebsiteScanRecord | undefined> {
+  const redis = getRedisConfig();
+  if (redis) {
+    const raw = await redisCommand<string>(['GET', `vibelytics:scan:${id}`]);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as WebsiteScanRecord;
+    getMemoryCache().set(parsed.id, parsed);
+    return parsed;
+  }
+
+  try {
+    const raw = await fs.readFile(getScanFilePath(id), 'utf8');
+    const parsed = JSON.parse(raw) as WebsiteScanRecord;
+    getMemoryCache().set(parsed.id, parsed);
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+async function loadAllRecordsFromBackend(ownerSessionId?: string): Promise<WebsiteScanRecord[]> {
+  const redis = getRedisConfig();
+  if (redis && ownerSessionId) {
+    const ids = await redisCommand<string[]>([
+      'ZREVRANGE',
+      `vibelytics:owner:${ownerSessionId}`,
+      '0',
+      '49',
+    ]);
+    if (!ids || ids.length === 0) return [];
+    const loaded = await Promise.all(ids.map((id) => loadRecordFromBackend(id)));
+    return loaded.filter((r): r is WebsiteScanRecord => Boolean(r));
+  }
+
+  try {
+    const dir = getScanStoreDir();
+    const entries = await fs.readdir(dir);
+    const jsonFiles = entries.filter((f) => f.endsWith('.json'));
+    const loaded = await Promise.all(
+      jsonFiles.map(async (file) => {
+        try {
+          const raw = await fs.readFile(path.join(dir, file), 'utf8');
+          const parsed = JSON.parse(raw) as WebsiteScanRecord;
+          getMemoryCache().set(parsed.id, parsed);
+          return parsed;
+        } catch {
+          return undefined;
+        }
+      }),
+    );
+    return loaded
+      .filter((r): r is WebsiteScanRecord => Boolean(r))
+      .filter((r) => (ownerSessionId ? r.ownerSessionId === ownerSessionId : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch {
+    return Array.from(getMemoryCache().values())
+      .filter((r) => (ownerSessionId ? r.ownerSessionId === ownerSessionId : true))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+}
+
+export async function createWebsiteScanRecord(input: {
   targetUrl: string;
   hostname: string;
   repoUrl?: string;
   ownerSessionId?: string;
-}): WebsiteScanRecord {
+}): Promise<WebsiteScanRecord> {
   const now = new Date().toISOString();
   const record: WebsiteScanRecord = {
     id: crypto.randomUUID(),
@@ -44,20 +180,22 @@ export function createWebsiteScanRecord(input: {
     createdAt: now,
     updatedAt: now,
   };
-  getStore().set(record.id, record);
+  await persistRecord(record);
   return record;
 }
 
-export function getWebsiteScanRecord(id: string): WebsiteScanRecord | undefined {
-  return getStore().get(id);
+export async function getWebsiteScanRecord(id: string): Promise<WebsiteScanRecord | undefined> {
+  const fromBackend = await loadRecordFromBackend(id);
+  if (fromBackend) return fromBackend;
+  return getMemoryCache().get(id);
 }
 
-export function getWebsiteScanRecordForOwner(
+export async function getWebsiteScanRecordForOwner(
   id: string,
   ownerSessionId: string | undefined,
-): WebsiteScanRecord | undefined {
+): Promise<WebsiteScanRecord | undefined> {
   if (!ownerSessionId) return undefined;
-  const record = getStore().get(id);
+  const record = await getWebsiteScanRecord(id);
   if (!record || record.ownerSessionId !== ownerSessionId) return undefined;
   return record;
 }
@@ -70,36 +208,47 @@ export function sanitizeWebsiteScanForClient(
   return safe;
 }
 
-export function updateWebsiteScanRecord(
+export async function updateWebsiteScanRecord(
   id: string,
   patch: Partial<WebsiteScanRecord>,
-): WebsiteScanRecord | undefined {
-  const existing = getStore().get(id);
+): Promise<WebsiteScanRecord | undefined> {
+  const existing = (await getWebsiteScanRecord(id)) ?? getMemoryCache().get(id);
   if (!existing) return undefined;
   const updated: WebsiteScanRecord = {
     ...existing,
     ...patch,
     updatedAt: new Date().toISOString(),
   };
-  getStore().set(id, updated);
+  await persistRecord(updated);
   return updated;
 }
 
-export function listWebsiteScanRecords(): WebsiteScanRecord[] {
-  return Array.from(getStore().values()).sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  );
+export async function listWebsiteScanRecords(): Promise<WebsiteScanRecord[]> {
+  return loadAllRecordsFromBackend();
 }
 
-export function listWebsiteScanRecordsForOwner(
+export async function listWebsiteScanRecordsForOwner(
   ownerSessionId: string | undefined,
-): WebsiteScanRecord[] {
+): Promise<WebsiteScanRecord[]> {
   if (!ownerSessionId) return [];
-  return Array.from(getStore().values())
-    .filter((record) => record.ownerSessionId === ownerSessionId)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return loadAllRecordsFromBackend(ownerSessionId);
 }
 
-export function clearWebsiteScanStore(): void {
-  getStore().clear();
+export async function clearWebsiteScanStore(): Promise<void> {
+  getMemoryCache().clear();
+  try {
+    const dir = getScanStoreDir();
+    const entries = await fs.readdir(dir);
+    await Promise.all(
+      entries
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => fs.unlink(path.join(dir, f)).catch(() => undefined)),
+    );
+  } catch {
+    // ignore missing dir
+  }
+}
+
+export function clearWebsiteScanMemoryCacheOnly(): void {
+  getMemoryCache().clear();
 }

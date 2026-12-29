@@ -138,3 +138,11 @@ npm run build
 - Authenticated workflows and server-side internals are outside the website observation scope.
 - The current in-memory store is intended for an MVP and does not provide durable, distributed history.
 - The model integration is optional. A fallback report remains available when AI is not configured.
+
+
+## Deployment & Environment Variables
+
+- `GEMMA_API_KEY`, `GEMMA_API_BASE_URL`, `GEMMA_MODEL` (`gemma-4-26b-a4b-it`), `GEMMA_TIMEOUT_SECONDS`: Optional Gemma 4 explanation layer (falls back to deterministic evidence-backed summaries when unset).
+- `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` / `KV_REST_API_TOKEN`): Persistent shared scan store for multi-instance serverless or Cloudflare Workers deployments. Falls back to atomic file-backed persistence in `SCAN_STORE_DIR` (`os.tmpdir()/vibelytics-scans`) on Node.js.
+- `PLAYWRIGHT_WS_ENDPOINT` (or `BROWSER_WS_ENDPOINT`): Remote Chromium WebSocket/CDP endpoint (`wss://...` or `http://...`) for environments that cannot launch local Chromium. If unavailable, browser inspection is honestly marked `available: false` and the scan completes as `partial`.
+- `GITHUB_TOKEN`: Optional token to raise GitHub API rate limits when inspecting repositories.

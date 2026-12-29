@@ -76,13 +76,25 @@ export function AuditInputForm({
     }
   }
 
+  function handleFillSample() {
+    setWebsiteInput("https://example.com");
+    setRepoInput("");
+    setWebsiteError(null);
+    setRepoError(null);
+    setStatusMessage(null);
+  }
+
   return (
     <div id="audit-form" className={`vercel-card ${compact ? "p-4 sm:p-5" : "p-5"}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#00000014] pb-3">
         <span className="text-[14px] font-medium text-[#171717]">{title}</span>
-        <span className="text-[12px] text-[#4D4D4D]">
-          Real HTTP crawl + headless Chromium inspection
-        </span>
+        <button
+          type="button"
+          onClick={handleFillSample}
+          className="inline-flex min-h-[30px] items-center rounded-[6px] bg-[#FFFFFF] px-2.5 text-[12px] font-medium text-[#171717] shadow-[0_0_0_1px_rgb(235,235,235)] transition-colors duration-150 hover:bg-[#F2F2F2] cursor-pointer vibe-focus"
+        >
+          Fill sample
+        </button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">

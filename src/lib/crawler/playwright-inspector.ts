@@ -76,7 +76,12 @@ export async function inspectPagesWithPlaywright(
   const domInspections: PageDomInspection[] = [];
   const discoveredInternalLinks = new Set<string>();
 
-  const executablePath = findBrowserExecutable();
+  const remoteEndpoint =
+    process.env.PLAYWRIGHT_WS_ENDPOINT?.trim() ||
+    process.env.BROWSER_WS_ENDPOINT?.trim() ||
+    undefined;
+
+  const executablePath = remoteEndpoint ? undefined : findBrowserExecutable();
   let launchExecutablePath = executablePath;
   let launchArgs = [
     '--no-sandbox',
@@ -86,7 +91,7 @@ export async function inspectPagesWithPlaywright(
   ];
 
   let sparticuzErr: string | undefined;
-  if (!launchExecutablePath && process.platform === 'linux') {
+  if (!remoteEndpoint && !launchExecutablePath && process.platform === 'linux') {
     try {
       const sparticuz = await import('@sparticuz/chromium');
       const chromiumPkg = sparticuz.default ?? sparticuz;
@@ -97,12 +102,12 @@ export async function inspectPagesWithPlaywright(
     }
   }
 
-  if (!launchExecutablePath) {
+  if (!remoteEndpoint && !launchExecutablePath) {
     return {
       available: false,
       error: sparticuzErr
         ? `Chromium launch setup failed: ${sparticuzErr}`
-        : 'No Chromium/Chrome executable found for Playwright browser inspection.',
+        : 'No remote Chromium endpoint (PLAYWRIGHT_WS_ENDPOINT) or local Chromium executable found for browser inspection.',
       pagesInspected: 0,
       consoleErrors,
       pageErrors,
@@ -116,11 +121,17 @@ export async function inspectPagesWithPlaywright(
   let browser: Browser | null = null;
   try {
     const { chromium } = await import('playwright-core');
-    browser = await chromium.launch({
-      executablePath: launchExecutablePath,
-      headless: true,
-      args: launchArgs,
-    });
+    if (remoteEndpoint) {
+      browser = /^https?:\/\//i.test(remoteEndpoint)
+        ? await chromium.connectOverCDP(remoteEndpoint, { timeout: 10_000 })
+        : await chromium.connect(remoteEndpoint, { timeout: 10_000 });
+    } else {
+      browser = await chromium.launch({
+        executablePath: launchExecutablePath,
+        headless: true,
+        args: launchArgs,
+      });
+    }
 
     const browserVersion = browser.version();
     const context = await browser.newContext({

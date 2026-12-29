@@ -42,11 +42,22 @@ export function EnginesShowcase() {
                 </p>
               </div>
 
-              <div className="mt-6 flex min-h-[140px] items-center justify-center rounded-[6px] border border-dashed border-[#00000014] bg-[#FAFAFA] px-4 py-6 text-center">
-                <p className="max-w-[48ch] text-[14px] text-[#4D4D4D]">
-                  Reserved for a real terminal or editor session showing
-                  Vibelytics inspecting a live deployment.
-                </p>
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-[6px] border border-[#00000014] bg-[#FAFAFA] p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-wide text-[#4D4D4D]">Stage 1</div>
+                  <div className="mt-1 text-[14px] font-medium text-[#171717]">SSRF-Guarded Crawl</div>
+                  <p className="mt-1 text-[12px] text-[#4D4D4D]">DNS validation, robots.txt, redirects &amp; internal page discovery.</p>
+                </div>
+                <div className="rounded-[6px] border border-[#00000014] bg-[#FAFAFA] p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-wide text-[#4D4D4D]">Stage 2</div>
+                  <div className="mt-1 text-[14px] font-medium text-[#171717]">Playwright Chromium</div>
+                  <p className="mt-1 text-[12px] text-[#4D4D4D]">Console errors, network logs, Paint API timings &amp; 390px overflow.</p>
+                </div>
+                <div className="rounded-[6px] border border-[#00000014] bg-[#FAFAFA] p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-wide text-[#4D4D4D]">Stage 3</div>
+                  <div className="mt-1 text-[14px] font-medium text-[#171717]">Evidence &amp; ZIP Export</div>
+                  <p className="mt-1 text-[12px] text-[#4D4D4D]">Verified findings linked to raw IDs with JSON, CSV &amp; Markdown export.</p>
+                </div>
               </div>
             </div>
           </div>

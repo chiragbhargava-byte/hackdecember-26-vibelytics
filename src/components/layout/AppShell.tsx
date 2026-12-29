@@ -58,6 +58,7 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setSidebarOpen(false)}
                 className={cn(
                   "flex min-h-[40px] items-center gap-2.5 rounded-[6px] px-3 py-2 text-[14px] font-medium transition-colors duration-150 vibe-focus",
@@ -66,7 +67,7 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
                     : "text-[#4D4D4D] hover:bg-[#EBEBEB]/70 hover:text-[#171717]"
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             );
@@ -75,11 +76,11 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
       </div>
 
       <div className="rounded-[6px] bg-[#FAFAFA] p-3.5 shadow-[0_0_0_1px_rgb(235,235,235)]">
-        <p className="text-[14px] font-medium text-[#171717]">API Contract</p>
+        <p className="text-[14px] font-medium text-[#171717]">Live Scanner</p>
         <p className="mt-1 text-[13px] leading-snug text-[#4D4D4D]">
-          FastAPI client in{" "}
+          SSRF-guarded crawler + headless Chromium via{" "}
           <code className="font-mono text-[12px] text-[#171717]">
-            src/lib/api/client.ts
+            /api/scans
           </code>
         </p>
       </div>
@@ -108,7 +109,7 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-4 border-b border-[#00000014] bg-[#FAFAFA]/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-2 py-2 border-b border-[#00000014] bg-[#FAFAFA]/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -128,7 +129,7 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
             </div>
           </div>
 
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>

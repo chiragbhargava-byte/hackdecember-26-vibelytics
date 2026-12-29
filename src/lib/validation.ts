@@ -104,10 +104,10 @@ export function validateWebsiteUrl(input: string): ValidationResult {
     };
   }
 
-  if (!parsed.hostname.includes(".") && parsed.hostname !== "localhost") {
+  if (!parsed.hostname.includes(".") || parsed.hostname.toLowerCase() === "localhost") {
     return {
       valid: false,
-      error: "Enter a valid domain name (e.g. https://my-app.vercel.app).",
+      error: "Enter a valid public domain name (e.g. https://my-app.vercel.app). Localhost is blocked.",
     };
   }
 

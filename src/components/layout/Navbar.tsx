@@ -7,10 +7,10 @@ import { BrandLogo } from "@/components/layout/BrandLogo";
 import { Button } from "@/components/ui/button";
 
 const NAV_LINKS = [
-  { label: "Checks", href: "#checks" },
-  { label: "Diff example", href: "#diff-proof" },
+  { label: "Checks", href: "/#checks" },
+  { label: "Diff example", href: "/#diff-proof" },
   { label: "Dashboard", href: "/dashboard" },
-  { label: "Demo scan", href: "/scan" },
+  { label: "Live scan", href: "/scan" },
 ];
 
 export function Navbar() {
@@ -40,18 +40,19 @@ export function Navbar() {
         <div className="hidden items-center gap-2.5 md:flex">
           <Link href="/results">
             <Button variant="outline" size="sm">
-              Sample report
+              Latest report
             </Button>
           </Link>
-          <a href="#audit-form">
+          <Link href="/#audit-form">
             <Button size="sm">Test your build</Button>
-          </a>
+          </Link>
         </div>
 
         <button
           type="button"
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
           aria-expanded={mobileOpen}
+          aria-controls="mobile-nav-panel"
           onClick={() => setMobileOpen((prev) => !prev)}
           className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-[6px] bg-[#FFFFFF] text-[#171717] shadow-[0_0_0_1px_rgb(235,235,235)] hover:bg-[#F2F2F2] vibe-focus md:hidden"
         >
@@ -60,7 +61,10 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-[#00000014] bg-[#FFFFFF] px-5 py-4 md:hidden">
+        <div
+          id="mobile-nav-panel"
+          className="border-t border-[#00000014] bg-[#FFFFFF] px-5 py-4 md:hidden"
+        >
           <div className="flex flex-col gap-1">
             {NAV_LINKS.map((item) => (
               <Link
@@ -75,12 +79,12 @@ export function Navbar() {
             <div className="mt-3 flex flex-col gap-2 border-t border-[#00000014] pt-3">
               <Link href="/results" onClick={() => setMobileOpen(false)}>
                 <Button variant="outline" className="w-full">
-                  Sample report
+                  Latest report
                 </Button>
               </Link>
-              <a href="#audit-form" onClick={() => setMobileOpen(false)}>
+              <Link href="/#audit-form" onClick={() => setMobileOpen(false)}>
                 <Button className="w-full">Test your build</Button>
-              </a>
+              </Link>
             </div>
           </div>
         </div>

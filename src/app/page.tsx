@@ -3,7 +3,7 @@ import { HeroSection } from "@/components/landing/HeroSection";
 import { EnginesShowcase } from "@/components/landing/EnginesShowcase";
 import { HowItWorksSection } from "@/components/landing/HowItWorksSection";
 import { FieldCtaSection } from "@/components/landing/FieldCtaSection";
-import { Footer } from "@/components/landing/Footer";
+import { Footer } from "@/components/layout/Footer";
 
 export default function LandingPage() {
   return (

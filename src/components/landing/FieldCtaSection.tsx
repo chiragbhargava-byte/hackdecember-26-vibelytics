@@ -16,24 +16,21 @@ export function FieldCtaSection() {
 
           <div className="space-y-5 lg:col-span-8">
             <p className="type-body max-w-[65ch] text-[#4D4D4D]">
-              Start in demo mode right now with sample telemetry, or connect a
-              FastAPI backend via{" "}
-              <code className="rounded-[4px] bg-[#FFFFFF] px-1.5 py-0.5 font-mono text-[12px] text-[#171717] shadow-[0_0_0_1px_rgba(0,0,0,0.08)]">
-                NEXT_PUBLIC_API_BASE_URL
-              </code>{" "}
-              for live HTTP and repository metadata checks.
+              Submit any public website URL to run an SSRF-protected crawl,
+              headless Chromium DOM &amp; network inspection, security header
+              checks, and downloadable ZIP report export.
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
-              <a href="#audit-form">
+              <Link href="/#audit-form">
                 <Button size="lg">
-                  Paste repo and URL
+                  Scan a live website
                   <ArrowRight className="h-4 w-4" />
                 </Button>
-              </a>
+              </Link>
               <Link href="/dashboard">
                 <Button variant="outline" size="lg">
-                  Open demo workspace
+                  Open dashboard
                 </Button>
               </Link>
             </div>

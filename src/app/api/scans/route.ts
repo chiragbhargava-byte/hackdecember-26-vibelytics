@@ -9,6 +9,7 @@ import {
   attachVisitorSessionCookie,
   getOrCreateVisitorSessionId,
   getVisitorSessionIdFromRequest,
+  isHttpsRequest,
 } from '@/lib/security/session';
 
 export const maxDuration = 60;
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
       { status: 201 },
     );
     if (isNew) {
-      attachVisitorSessionCookie(res, sessionId);
+      attachVisitorSessionCookie(res, sessionId, isHttpsRequest(req));
     }
     return res;
   } catch (err) {

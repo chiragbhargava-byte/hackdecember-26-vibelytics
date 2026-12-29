@@ -42,11 +42,23 @@ export function getOrCreateVisitorSessionId(req: Request): {
   };
 }
 
-export function attachVisitorSessionCookie(res: NextResponse, sessionId: string): void {
+export function isHttpsRequest(req: Request): boolean {
+  const proto = req.headers.get('x-forwarded-proto');
+  if (proto) {
+    return proto.split(',')[0].trim().toLowerCase() === 'https';
+  }
+  return req.url.startsWith('https://');
+}
+
+export function attachVisitorSessionCookie(
+  res: NextResponse,
+  sessionId: string,
+  secure = false,
+): void {
   res.cookies.set(VISITOR_SESSION_COOKIE, sessionId, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure,
     path: '/',
     maxAge: 60 * 60 * 24 * 30,
   });

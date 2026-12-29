@@ -1,8 +1,24 @@
 # Vibelytics
 
-Vibelytics brings live website observations and optional GitHub repository context into a single, evidence-linked report. It helps teams understand website behavior, accessibility, performance, and other reported findings before shipping.
+**Evidence-linked website intelligence with optional Gemma 4 explanations.**
 
-**Live site** — [Open Vibelytics](https://vibelytics-six.vercel.app/)
+[Live application](https://vibelytics-six.vercel.app/) · [Local setup](#run-locally) · [Architecture](#architecture) · [Gemma 4 integration](#gemma-4-integration)
+
+## Project overview
+
+Teams often have to piece together browser observations, source context, and scattered reports before deciding what to investigate. Vibelytics brings these views into one workflow.
+
+Enter a public website and optionally a GitHub repository. The application collects observations, produces structured findings, and presents a report with supporting evidence. Gemma can turn those findings into a readable explanation when a model provider is configured.
+
+**Project status** — MVP. The hosted deployment may differ from the latest source. Model availability depends on provider configuration.
+
+## At a glance
+
+| Input | Output |
+| --- | --- |
+| Public website URL | Page observations, browser diagnostics and findings |
+| Optional public GitHub URL | Additional repository context |
+| Optional Gemma API configuration | Structured explanation with evidence references |
 
 ## What it does
 
@@ -13,6 +29,17 @@ Vibelytics brings live website observations and optional GitHub repository conte
 - Supports report search, detail drawers, and ZIP export in the current local UI.
 
 The hosted deployment may lag behind the latest source. Scan coverage depends on page availability and browser support. Reports do not establish that a site is free of bugs.
+
+## Demo walkthrough
+
+1. Open the [live application](https://vibelytics-six.vercel.app/) or run the project locally.
+2. Enter a public website URL. The optional repository field accepts a public GitHub repository.
+3. Start the scan and follow its progress.
+4. Open the report and inspect a finding, its page context, and linked evidence.
+5. Review the explanation source. A configured model may produce the summary; otherwise the deterministic fallback is shown.
+6. In the current source, use report search and **Download ZIP** to export the report.
+
+For a local walkthrough, the [DevSync website](https://devsync-two.vercel.app/) and [its repository](https://github.com/chiragbhargava-byte/devsync) are example inputs. Results vary with the target and scan environment.
 
 ## How it works
 
@@ -25,9 +52,16 @@ The hosted deployment may lag behind the latest source. Scan coverage depends on
 
 ## Gemma 4 integration
 
-Gemma is the explanation layer. The application collects observations and creates findings before requesting a model explanation.
+Gemma is the explanation layer. The application collects observations and creates findings before requesting a model explanation. This separation keeps the report usable when the model is unavailable and lets reviewers trace explanations back to recorded evidence.
 
-The website explainer sends a bounded set of finding and evidence information to an OpenAI-compatible chat-completions endpoint. It requests structured JSON and checks that referenced finding and evidence IDs exist in the scan. The report identifies whether the explanation came from the model or the deterministic fallback.
+### Model workflow
+
+1. Collect a bounded packet of findings and evidence.
+2. Request a structured explanation from the configured chat-completions endpoint.
+3. Validate the JSON and referenced finding and evidence IDs.
+4. Display the explanation source or use the deterministic fallback if the response is unavailable or invalid.
+
+The website explainer uses an OpenAI-compatible chat-completions endpoint. The report labels model output and fallback output so readers can distinguish them.
 
 To use Gemma 4, configure an API provider that supports the selected model and set the environment variables in `.env.local`.
 
@@ -44,18 +78,19 @@ Without a key, with no findings to explain, or when the provider fails or return
 
 ## Architecture
 
-```text
-Browser UI
-  └─ Next.js API routes
-       └─ Website scan orchestrator
-            ├─ Page collection and browser observations
-            ├─ Optional GitHub repository context
-            ├─ Deterministic analysis and evidence records
-            └─ Explanation layer
-                 ├─ Gemma API (when configured)
-                 └─ Deterministic fallback
-       └─ Scan session store
-  └─ Dashboard, progress view, and report
+```mermaid
+flowchart TD
+  UI[Browser UI] --> API[Next.js API routes]
+  API --> ORCH[Scan orchestrator]
+  ORCH --> WEB[Page and browser observations]
+  ORCH --> REPO[Optional GitHub context]
+  WEB --> RULES[Deterministic analysis]
+  REPO --> RULES
+  RULES --> AI[Explanation layer]
+  AI --> MODEL[Gemma when configured]
+  AI --> FALLBACK[Deterministic fallback]
+  AI --> STORE[Session store]
+  STORE --> REPORT[Dashboard and report]
 ```
 
 | Area | Location |

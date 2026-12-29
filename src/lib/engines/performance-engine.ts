@@ -28,11 +28,11 @@ export function runPerformanceEngine(
   ) => {
     c++;
     const evId = `ev-perf-${c}`;
-    evidence.push({ id: evId, scanId, category: 'performance', timestamp: now, ...ev });
+    evidence.push({ id: evId, scanId, category: 'frontend', timestamp: now, ...ev });
     findings.push({
       id: `find-perf-${c}`,
       scanId,
-      engine: 'performance',
+      engine: 'frontend',
       evidenceIds: [evId],
       detectedAt: now,
       ...item,
@@ -195,7 +195,7 @@ export function runPerformanceEngine(
     findings,
     evidence,
     summary: {
-      id: 'performance',
+      id: 'frontend',
       name: 'Performance & Vitals',
       description: 'Real HTTP response times, payload sizes, Navigation Timing, FCP, LCP & CLS where measurable.',
       status: assessedPages.length === 0 ? 'not_assessed' : browser?.available ? 'completed' : 'partial',

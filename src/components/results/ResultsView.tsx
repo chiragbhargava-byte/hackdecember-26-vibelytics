@@ -248,6 +248,9 @@ export function WebsiteReportView({ scan }: { scan: WebsiteScanRecord }) {
                 <strong>{scan.pagesCrawled}</strong> · Browser inspected{" "}
                 <strong>{scan.pagesInspectedInBrowser}</strong>
                 {scan.browser?.browserVersion ? ` (Chromium ${scan.browser.browserVersion})` : ""}
+                {scan.repoCommitSha
+                  ? ` · GitHub ${scan.repoRef ?? ""} @ ${scan.repoCommitSha.slice(0, 7)} (${scan.repoFilesScanned ?? 0} files)`
+                  : ""}
               </p>
             </div>
 
@@ -269,7 +272,7 @@ export function WebsiteReportView({ scan }: { scan: WebsiteScanRecord }) {
         </Card>
 
         {/* Engine Status Cards */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {scan.engines.map((eng) => (
             <Card key={eng.id} className="vercel-card">
               <CardContent className="space-y-1.5 p-4">
@@ -366,14 +369,14 @@ export function WebsiteReportView({ scan }: { scan: WebsiteScanRecord }) {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(["all", "frontend", "performance", "security", "api_network"] as const).map((cat) => (
+                {(["all", "frontend", "backend", "database", "security", "seo"] as const).map((cat) => (
                   <Button
                     key={cat}
                     size="sm"
                     variant={engineFilter === cat ? "default" : "secondary"}
                     onClick={() => setEngineFilter(cat)}
                   >
-                    {cat === "all" ? "All Engines" : cat === "api_network" ? "API & Network" : cat}
+                    {cat === "all" ? "All Engines" : cat === "seo" ? "SEO" : cat}
                   </Button>
                 ))}
               </div>

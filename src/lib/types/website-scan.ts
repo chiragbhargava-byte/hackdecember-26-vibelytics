@@ -1,7 +1,7 @@
 export type ScanSeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 export type ScanConfidence = 'high' | 'medium' | 'low';
 export type FindingVerificationStatus = 'confirmed' | 'candidate';
-export type AnalysisCategory = 'frontend' | 'performance' | 'security' | 'api_network';
+export type AnalysisCategory = 'frontend' | 'backend' | 'database' | 'security' | 'seo';
 
 export type WebsiteScanStage =
   | 'validating_target'
@@ -69,6 +69,9 @@ export interface CrawledPage {
   title: string;
   metaDescription: string;
   canonical: string | null;
+  viewport: string | null;
+  ogTitle: string | null;
+  ogDescription: string | null;
   h1s: string[];
   scripts: string[];
   stylesheets: string[];
@@ -234,6 +237,11 @@ export interface WebsiteScanRecord {
   finalUrl: string;
   hostname: string;
   repoUrl?: string;
+  repoCommitSha?: string;
+  repoRef?: string;
+  repoFrameworks?: string[];
+  repoFilesScanned?: number;
+  repoError?: string;
   status: WebsiteScanStatus;
   stage: WebsiteScanStage;
   progressPercent: number;

@@ -215,6 +215,9 @@ function parseHtmlPage(
   title: string;
   metaDescription: string;
   canonical: string | null;
+  viewport: string | null;
+  ogTitle: string | null;
+  ogDescription: string | null;
   h1s: string[];
   scripts: string[];
   stylesheets: string[];
@@ -229,6 +232,9 @@ function parseHtmlPage(
   const metaDescription = ($('meta[name="description"]').attr('content') ?? '').trim();
   const canonicalRaw = $('link[rel="canonical"]').attr('href');
   const canonical = canonicalRaw ? new URL(canonicalRaw, pageUrl).toString() : null;
+  const viewport = ($('meta[name="viewport"]').attr('content') ?? '').trim() || null;
+  const ogTitle = ($('meta[property="og:title"]').attr('content') ?? '').trim() || null;
+  const ogDescription = ($('meta[property="og:description"]').attr('content') ?? '').trim() || null;
 
   const h1s: string[] = [];
   $('h1').each((_, el) => {
@@ -338,6 +344,9 @@ function parseHtmlPage(
     title,
     metaDescription,
     canonical,
+    viewport,
+    ogTitle,
+    ogDescription,
     h1s,
     scripts,
     stylesheets,
@@ -416,6 +425,9 @@ export async function crawlWebsite(
         title: '',
         metaDescription: '',
         canonical: null,
+        viewport: null,
+        ogTitle: null,
+        ogDescription: null,
         h1s: [],
         scripts: [],
         stylesheets: [],
@@ -450,6 +462,9 @@ export async function crawlWebsite(
             title: '',
             metaDescription: '',
             canonical: null,
+            viewport: null,
+            ogTitle: null,
+            ogDescription: null,
             h1s: [],
             scripts: [],
             stylesheets: [],
@@ -475,6 +490,9 @@ export async function crawlWebsite(
         title: parsed.title,
         metaDescription: parsed.metaDescription,
         canonical: parsed.canonical,
+        viewport: parsed.viewport,
+        ogTitle: parsed.ogTitle,
+        ogDescription: parsed.ogDescription,
         h1s: parsed.h1s,
         scripts: parsed.scripts,
         stylesheets: parsed.stylesheets,
@@ -514,6 +532,9 @@ export async function crawlWebsite(
         title: '',
         metaDescription: '',
         canonical: null,
+        viewport: null,
+        ogTitle: null,
+        ogDescription: null,
         h1s: [],
         scripts: [],
         stylesheets: [],

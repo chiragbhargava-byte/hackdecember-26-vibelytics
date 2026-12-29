@@ -3,6 +3,7 @@ import { runFrontendEngine } from '@/lib/engines/frontend-engine';
 import { runSecurityEngine } from '@/lib/engines/security-engine';
 import { runPerformanceEngine } from '@/lib/engines/performance-engine';
 import { runApiNetworkEngine } from '@/lib/engines/api-network-engine';
+import { runSeoEngine } from '@/lib/engines/seo-engine';
 import type { CrawledPage } from '@/lib/types/website-scan';
 
 function makePage(overrides: Partial<CrawledPage> = {}): CrawledPage {
@@ -25,6 +26,9 @@ function makePage(overrides: Partial<CrawledPage> = {}): CrawledPage {
     title: 'Clean Site',
     metaDescription: 'A clean test page.',
     canonical: 'https://clean-site.example/',
+    viewport: 'width=device-width, initial-scale=1',
+    ogTitle: 'Clean Site',
+    ogDescription: 'A clean test page.',
     h1s: ['Hello'],
     scripts: [],
     stylesheets: [],
@@ -44,6 +48,7 @@ describe('website analysis engines', () => {
     expect(runFrontendEngine('s1', [page]).findings).toHaveLength(0);
     expect(runSecurityEngine('s1', [page]).findings).toHaveLength(0);
     expect(runPerformanceEngine('s1', [page]).findings).toHaveLength(0);
+    expect(runSeoEngine('s1', [page], true).findings).toHaveLength(0);
     expect(runApiNetworkEngine('s1', undefined).summary.status).toBe('not_assessed');
   });
 

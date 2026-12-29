@@ -25,8 +25,8 @@ export function runApiNetworkEngine(
       findings,
       evidence,
       summary: {
-        id: 'api_network',
-        name: 'API & Network Analysis',
+        id: 'backend',
+        name: 'Backend & APIs',
         description: 'Observed XHR/fetch API requests, failed network resources, CORS errors & third-party calls.',
         status: 'not_assessed',
         score: null,
@@ -42,11 +42,11 @@ export function runApiNetworkEngine(
   ) => {
     c++;
     const evId = `ev-net-${c}`;
-    evidence.push({ id: evId, scanId, category: 'api_network', timestamp: now, ...ev });
+    evidence.push({ id: evId, scanId, category: 'backend', timestamp: now, ...ev });
     findings.push({
       id: `find-net-${c}`,
       scanId,
-      engine: 'api_network',
+      engine: 'backend',
       evidenceIds: [evId],
       detectedAt: now,
       ...item,
@@ -135,8 +135,8 @@ export function runApiNetworkEngine(
     findings,
     evidence,
     summary: {
-      id: 'api_network',
-      name: 'API & Network Analysis',
+      id: 'backend',
+      name: 'Backend & APIs',
       description: `Observed ${totalObserved} browser network request(s), failed API calls, broken assets & CORS errors.`,
       status: 'completed',
       score: calcScore(findings),

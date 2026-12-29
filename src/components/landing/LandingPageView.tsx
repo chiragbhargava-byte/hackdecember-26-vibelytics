@@ -155,12 +155,12 @@ export function LandingPageView() {
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
             <div className="flex flex-col gap-5 lg:col-span-6">
               <h1 className="text-[40px] font-normal leading-[1.06] tracking-[-0.06em] text-[#171717] text-balance sm:text-[58px] sm:leading-[1.02]">
-                Inspect your live website before your users do.
+                Audit your vibe-coded app before your users do.
               </h1>
               <p className="max-w-prose text-[16px] font-normal leading-[1.5] text-[#4D4D4D] text-pretty">
-                Vibelytics crawls any public HTTP/HTTPS site and runs passive security-header,
-                HTML/accessibility, performance, and API/network checks—with real evidence for
-                every finding.
+                Submit a live website URL and optional GitHub repository. Vibelytics tests
+                Frontend, Backend, Database, Security &amp; SEO with Gemma AI explanations grounded
+                in real collected evidence.
               </p>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -184,15 +184,15 @@ export function LandingPageView() {
               <div className="grid grid-cols-3 gap-4 border-t border-[#00000014] pt-4">
                 <div className="flex flex-col gap-0.5">
                   <span className="text-[15px] font-medium tabular-nums text-[#171717]">
-                    4 engines
+                    5 layers
                   </span>
-                  <span className="text-[12px] text-[#4D4D4D]">HTTP + Chromium</span>
+                  <span className="text-[12px] text-[#4D4D4D]">Live URL + GitHub repo</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-[15px] font-medium tabular-nums text-[#171717]">
-                    Up to 12 pages
+                    Gemma AI
                   </span>
-                  <span className="text-[12px] text-[#4D4D4D]">Same-origin crawl</span>
+                  <span className="text-[12px] text-[#4D4D4D]">Evidence-grounded</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-[15px] font-medium text-[#171717]">Read-only</span>
@@ -272,7 +272,7 @@ content-security-policy: (not present)`}</code>
           <div className="flex flex-col gap-6">
             <div className="flex max-w-2xl flex-col gap-2">
               <h2 className="text-[30px] font-normal leading-[1.08] tracking-[-0.05em] text-[#171717] text-balance sm:text-[44px]">
-                Four real engines. Zero fabricated findings.
+                Five real audit layers. Zero fabricated findings.
               </h2>
               <p className="text-[15px] leading-[1.5] text-[#4D4D4D] text-pretty">
                 Every finding links to collected HTTP responses, DOM checks, or browser network
@@ -332,46 +332,46 @@ content-security-policy: (not present)`}</code>
 
               <article className="flex h-full flex-col justify-between divide-y divide-[#00000014] rounded-[6px] bg-white p-5 text-[#171717] shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_2px_2px_0_rgba(0,0,0,0.04)] lg:col-span-5">
                 <div className="flex flex-col gap-1 pb-3">
-                  <span className="text-[12px] text-[#4D4D4D]">Frontend &amp; Accessibility</span>
+                  <span className="text-[12px] text-[#4D4D4D]">Frontend &amp; Performance</span>
                   <h3 className="text-[14px] font-medium text-[#171717]">
-                    Links, titles, alt text &amp; forms
+                    Live DOM, accessibility &amp; timings
                   </h3>
                   <p className="text-[13px] text-[#4D4D4D]">
-                    Detects 4xx/5xx pages, missing titles/descriptions, unlabeled inputs, duplicate
-                    IDs, console errors &amp; mobile overflow.
+                    4xx/5xx pages, unlabeled inputs, duplicate IDs, mobile overflow, console errors
+                    &amp; measured TTFB/FCP/CLS.
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-1 py-3">
-                  <span className="text-[12px] text-[#4D4D4D]">Performance</span>
+                  <span className="text-[12px] text-[#4D4D4D]">Backend &amp; Database</span>
                   <h3 className="text-[14px] font-medium text-[#171717]">
-                    Measured timings &amp; payload sizes
+                    API requests, route matching &amp; SQL schema drift
                   </h3>
                   <p className="text-[13px] text-[#4D4D4D]">
-                    Reports real HTTP response time, HTML size, TTFB, DCL, Load, FCP &amp; CLS
-                    when measurable.
+                    Live XHR/fetch failures &amp; CORS + GitHub route contract and SQL migration
+                    column checks.
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-1 py-3">
-                  <span className="text-[12px] text-[#4D4D4D]">Security Observations</span>
+                  <span className="text-[12px] text-[#4D4D4D]">Security</span>
                   <h3 className="text-[14px] font-medium text-[#171717]">
-                    HTTPS, headers &amp; mixed content
+                    Headers, mixed content &amp; leaked secrets
                   </h3>
                   <p className="text-[13px] text-[#4D4D4D]">
-                    Checks CSP, HSTS, nosniff, Referrer-Policy, clickjacking headers, mixed content
-                    &amp; redacted secret patterns in public HTML.
+                    HTTPS, CSP, HSTS, nosniff, Referrer-Policy + redacted repo secrets &amp;{" "}
+                    <code className="font-mono text-[11px]">NEXT_PUBLIC_*</code> exposures.
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-1 pt-3">
-                  <span className="text-[12px] text-[#4D4D4D]">API &amp; Network</span>
+                  <span className="text-[12px] text-[#4D4D4D]">SEO</span>
                   <h3 className="text-[14px] font-medium text-[#171717]">
-                    Observed requests &amp; CORS errors
+                    Titles, canonicals, Open Graph &amp; robots.txt
                   </h3>
                   <p className="text-[13px] text-[#4D4D4D]">
-                    Logs XHR/fetch and asset requests during page load, flagging failed calls and
-                    CORS console errors (when Chromium runs).
+                    Verifies canonical tags, H1 headings, viewport meta, social previews &amp;
+                    robots.txt.
                   </p>
                 </div>
               </article>
@@ -437,7 +437,8 @@ content-security-policy: (not present)`}</code>
                   Ready to scan your website?
                 </h2>
                 <p className="text-[15px] leading-[1.5] text-[#4D4D4D] text-pretty">
-                  Submit any public HTTP/HTTPS URL to run a live scan across all four engines.
+                  Submit any public HTTP/HTTPS URL and optional GitHub repository to run a live
+                  5-layer audit.
                 </p>
               </div>
               <span className="shrink-0 rounded-[6px] bg-[#EBEBEB] px-2.5 py-1 text-[12px] text-[#4D4D4D]">
@@ -551,12 +552,12 @@ content-security-policy: (not present)`}</code>
             </div>
 
             <div className="flex flex-col gap-2 md:col-span-3">
-              <span className="text-[13px] font-medium text-[#171717]">Engines</span>
+              <span className="text-[13px] font-medium text-[#171717]">Audit layers</span>
               <ul className="flex flex-col gap-1.5 text-[13px] text-[#4D4D4D]">
-                <li><a href="#checks" className="hover:text-[#171717]">Frontend &amp; Accessibility</a></li>
-                <li><a href="#checks" className="hover:text-[#171717]">Performance</a></li>
-                <li><a href="#checks" className="hover:text-[#171717]">Security Observations</a></li>
-                <li><a href="#checks" className="hover:text-[#171717]">API &amp; Network</a></li>
+                <li><a href="#checks" className="hover:text-[#171717]">Frontend &amp; Performance</a></li>
+                <li><a href="#checks" className="hover:text-[#171717]">Backend &amp; APIs</a></li>
+                <li><a href="#checks" className="hover:text-[#171717]">Database &amp; Schema</a></li>
+                <li><a href="#checks" className="hover:text-[#171717]">Security &amp; SEO</a></li>
               </ul>
             </div>
 

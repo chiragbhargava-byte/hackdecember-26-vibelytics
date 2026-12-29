@@ -30,7 +30,7 @@ export function Tabs<T extends string>({
         className
       )}
     >
-      {options.map((tab) => {
+      {options.map((tab, index) => {
         const active = tab.id === value;
         return (
           <button
@@ -38,6 +38,17 @@ export function Tabs<T extends string>({
             role="tab"
             type="button"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onKeyDown={(event) => {
+              const next = event.key === "ArrowRight" ? (index + 1) % options.length
+                : event.key === "ArrowLeft" ? (index + options.length - 1) % options.length
+                : event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : -1;
+              if (next < 0) return;
+              event.preventDefault();
+              onChange(options[next].id);
+              const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+              buttons?.[next]?.focus();
+            }}
             onClick={() => onChange(tab.id)}
             className={cn(
               "inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] px-3 py-1 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] cursor-pointer vibe-focus",
